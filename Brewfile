@@ -119,15 +119,6 @@ cask "whatsapp"                 # Messenger
 cask "telegram-desktop"         # Messenger (official Telegram Desktop, the same client as archpc)
 
 # ============================================================================
-# Mac App Store (mas asks for the sudo password and needs an App Store sign-in)
-# ============================================================================
-
-brew "mas"
-mas "Pages", id: 361309726      # Opens Word documents
-mas "Numbers", id: 361304891    # Opens Excel spreadsheets
-mas "Keynote", id: 361285480    # Opens PowerPoint presentations
-
-# ============================================================================
 # VS Code Extensions
 # ============================================================================
 # Installed automatically with VS Code
