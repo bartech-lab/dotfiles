@@ -260,6 +260,10 @@ macos-disable-notification-sounds [--dry-run] [--verbose] [--exclude "App Name"]
 - Disable auto-period (double-space)
 - Disable smart quotes
 - Disable auto-correct
+- The fn (globe) key does nothing (no emoji picker)
+
+#### Spotlight
+- Results from apps and System Settings only
 
 #### UI/UX
 - Fast window resizing (0.001s)
@@ -276,6 +280,7 @@ macos-disable-notification-sounds [--dry-run] [--verbose] [--exclude "App Name"]
 #### System
 - Disable boot sound
 - Show IP/hostname/OS version in login window (click clock)
+- Never sleep when idle, on battery or charger (sudo); the screen still turns off and locks. Closing the lid still sleeps
 
 #### Hot Corners
 - All corners disabled (no accidental triggers)
