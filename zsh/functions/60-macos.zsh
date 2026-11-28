@@ -18,9 +18,11 @@
 # - Screenshots: save to Downloads, disable shadow, PNG format
 # - Keyboard: disable press-and-hold, enable fast key repeat
 # - Keyboard: disable auto-capitalization, smart quotes, auto-correct
+# - Keyboard: the fn (globe) key does nothing (no emoji picker)
 # - UI: faster window resize, expanded save panels, always show scrollbars
 # - Security: application firewall on, disable quarantine dialog, login window info
 # - System: disable boot sound, Photos auto-open
+# - Power: never sleep when idle; the screen still dims, turns off and locks
 # - Sound: no interface sound effects
 # - Apps: VS Code, Spotify, Docker, Slack defaults
 macos-defaults() {
@@ -38,6 +40,10 @@ macos-defaults() {
 
     # Security: application firewall on; Apple-signed services (sshd, used for SSH over Tailscale) stay allowed
     sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on >/dev/null
+
+    # Power: never sleep when idle, on battery or charger (sleep breaks SSH, Tailscale
+    # and running jobs); the display still turns off and the screen still locks
+    sudo pmset -a sleep 0
 
     # Sound: turn off "Play user interface sound effects" (Trash, screenshot, etc.)
     defaults write NSGlobalDomain com.apple.sound.uiaudio.enabled -int 0
@@ -210,6 +216,9 @@ macos-defaults() {
     # Keyboard: enable full keyboard access for all controls
     # Allows Tab to work in modal dialogs, not just text fields
     defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
+
+    # Keyboard: pressing fn (globe) does nothing (0 = do nothing, 2 = emoji picker)
+    defaults write com.apple.HIToolbox AppleFnUsageType -int 0
     
     # ============================================
     # TYPING / TEXT SETTINGS
