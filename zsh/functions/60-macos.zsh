@@ -554,15 +554,10 @@ macos-debloat() {
     echo "📦 Checking for removable Apple apps..."
 
     # When a macOS release bundles another app nobody uses, add its name here.
+    # Pages, Numbers and Keynote stay: they open Word, Excel and PowerPoint files.
     local apps_to_remove=(
         "GarageBand.app"
         "iMovie.app"
-        "Keynote.app"
-        "Pages.app"
-        "Numbers.app"
-        "Keynote Creator Studio.app"
-        "Pages Creator Studio.app"
-        "Numbers Creator Studio.app"
         "TV.app"
         "Podcasts.app"
         "Home.app"
