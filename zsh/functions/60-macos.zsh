@@ -19,6 +19,7 @@
 # - Keyboard: disable press-and-hold, enable fast key repeat
 # - Keyboard: disable auto-capitalization, smart quotes, auto-correct
 # - Keyboard: the fn (globe) key does nothing (no emoji picker)
+# - Spotlight: results from apps and System Settings only
 # - UI: faster window resize, expanded save panels, always show scrollbars
 # - Security: application firewall on, disable quarantine dialog, login window info
 # - System: disable boot sound, Photos auto-open
@@ -206,6 +207,17 @@ macos-defaults() {
 
     # Menu bar: no Spotlight icon (Cmd+Space still opens Spotlight)
     defaults -currentHost write com.apple.Spotlight MenuItemHidden -int 1
+
+    # Spotlight: show only apps and System Settings. macOS 26 lists the categories to
+    # HIDE in EnabledPreferenceRules, despite the name
+    defaults write com.apple.Spotlight EnabledPreferenceRules -array \
+        System.files System.folders System.iphoneApps System.menuItems Custom.relatedContents \
+        com.apple.AddressBook com.apple.AppStore com.apple.Dictionary com.apple.MobileSMS \
+        com.apple.Music com.apple.Notes com.apple.Photos com.apple.Safari com.apple.VoiceMemos \
+        com.apple.calculator com.apple.clock com.apple.freeform com.apple.games com.apple.iBooksX \
+        com.apple.iCal com.apple.iWork.Keynote com.apple.iWork.Numbers com.apple.iWork.Pages \
+        com.apple.mail com.apple.mobilephone com.apple.news com.apple.podcasts \
+        com.apple.reminders com.apple.shortcuts com.apple.tips
     
     # Keyboard: set fast but comfortable key repeat rate (2 = fast, 6 = default)
     defaults write NSGlobalDomain KeyRepeat -int 5
