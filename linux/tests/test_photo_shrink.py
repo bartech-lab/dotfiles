@@ -2,6 +2,7 @@
 
 import io
 import os
+import platform
 import random
 import shutil
 import struct
@@ -10,7 +11,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, JpegImagePlugin
+LINUX = platform.system() == "Linux"
+
+# photo-shrink is a Linux-only tool; the Mac has none of its dependencies.
+if LINUX:
+    from PIL import Image, ImageDraw, ImageFilter, JpegImagePlugin
 
 SCRIPT = Path(__file__).resolve().parents[1] / "bin" / "photo-shrink"
 OLD_MTIME = 1_500_000_000  # whole seconds, so float and ns round-trips agree
@@ -93,6 +98,7 @@ def snapshot(folder):
     return snap
 
 
+@unittest.skipUnless(LINUX, "photo-shrink runs only on Linux")
 class PhotoShrinkCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

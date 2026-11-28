@@ -2,6 +2,7 @@
 
 import io
 import os
+import platform
 import random
 import re
 import subprocess
@@ -9,7 +10,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+LINUX = platform.system() == "Linux"
+
+# photo-dupes is a Linux-only tool; the Mac has none of its dependencies.
+if LINUX:
+    from PIL import Image, ImageDraw, ImageFilter
 
 SCRIPT = Path(__file__).resolve().parents[1] / "bin" / "photo-dupes"
 SIZE = (640, 480)
@@ -56,6 +61,7 @@ def snapshot(folder):
     }
 
 
+@unittest.skipUnless(LINUX, "photo-dupes runs only on Linux")
 class PhotoDupes(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
