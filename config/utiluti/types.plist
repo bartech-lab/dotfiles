@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.log</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>com.apple.property-list</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>com.coteditor.conf</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>com.microsoft.ini</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>com.netscape.javascript-source</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>net.daringfireball.markdown</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>org.lua.lua-source</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.comma-separated-values-text</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.css</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.json</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.mpeg-2-transport-stream</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.plain-text</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.python-script</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.source-code</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.toml</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.xml</key>
+	<string>com.coteditor.CotEditor</string>
+	<key>public.yaml</key>
+	<string>com.coteditor.CotEditor</string>
+</dict>
+</plist>

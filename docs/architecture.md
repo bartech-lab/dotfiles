@@ -36,6 +36,7 @@ dotfiles/
 │   ├── spicetify/Extensions/
 │   ├── spotify/user-prefs    # Spotify audio settings, written by scripts/spotify-prefs.py
 │   ├── ssh/config
+│   ├── utiluti/types.plist   # Default apps per file type: text and code open in CotEditor
 │   ├── vscode/settings.json
 │   ├── webcatalog/           # WebCatalog and web app settings, written by scripts/webcatalog-settings.py
 │   ├── wezterm/wezterm.lua

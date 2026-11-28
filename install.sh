@@ -834,8 +834,13 @@ PY
     if [[ "$DRY_RUN" == true ]]; then
         echo "  → Would run: macos-defaults, macos-dock, macos-sidebar, macos-login-items, macos-debloat --yes"
         python3 "$DOTFILES_DIR/scripts/macos-app-settings.py" apply --dry-run || true
+        echo "  → Would set default apps from config/utiluti/types.plist"
     else
         python3 "$DOTFILES_DIR/scripts/macos-app-settings.py" apply || true
+        # Text and code files open in CotEditor. macOS asks once to confirm a few
+        # types (plain text, property lists) that a system app owns.
+        utiluti manage --type-file "$DOTFILES_DIR/config/utiluti/types.plist" \
+            || echo "⚠️  Default apps not set; rerun: utiluti manage --type-file ~/dotfiles/config/utiluti/types.plist" >&2
         DOTFILES_OS=macos zsh -c 'source "$1" && macos-defaults && macos-dock && macos-sidebar && macos-login-items && macos-debloat --yes' \
             _ "$DOTFILES_DIR/zsh/functions/60-macos.zsh" \
             || echo "⚠️  macOS settings did not finish; rerun: macos-defaults && macos-dock && macos-sidebar && macos-login-items && macos-debloat --yes" >&2
