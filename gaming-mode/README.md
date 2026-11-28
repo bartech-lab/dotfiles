@@ -114,8 +114,10 @@ Installs `~/.local/bin/gaming`, `~/.config/gaming/apps.conf` (kept if present), 
 
 While game mode is on, `gaming-gpu-log.service` appends a row every second to
 `~/.local/state/gaming/gpu-log-YYYY-MM-DD.csv`: graphics memory used and total, and
-for Chrome's graphics process its memory, open file handles and handle limit.
-It is a diagnostic for `VK_ERROR_OUT_OF_DEVICE_MEMORY` in browser games. Find the
+for Chrome's graphics process its memory, open file handles and handle limit,
+and the process holding the most graphics memory (PID, MiB, program and working
+directory, so ComfyUI shows as `python` in `ComfyUI`). A day file started with
+older columns moves to `gpu-log-YYYY-MM-DD-old.csv`. It is a diagnostic for `VK_ERROR_OUT_OF_DEVICE_MEMORY` in browser games. Find the
 error times with `journalctl --user | grep VK_ERROR` and read the rows around them.
 
 ## Tests

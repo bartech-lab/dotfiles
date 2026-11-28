@@ -15,26 +15,41 @@ LOG_DIR="${GAMING_GPU_LOG_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/gaming}"
 INTERVAL="${GAMING_GPU_LOG_INTERVAL:-1}"
 BUSY_FILE="${GAMING_GPU_BUSY_FILE:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gaming/gpu-busy}"
 BUSY_MIB="${GAMING_GPU_BUSY_MIB:-1024}"
-HEADER="time,vram_used_mib,vram_total_mib,chrome_gpu_pid,chrome_gpu_vram_mib,chrome_gpu_handles,handle_limit"
+# top_*: the process holding the most graphics memory. Its program and working
+# directory tell apart processes with the same program (python in ComfyUI).
+HEADER="time,vram_used_mib,vram_total_mib,chrome_gpu_pid,chrome_gpu_vram_mib,chrome_gpu_handles,handle_limit,top_pid,top_vram_mib,top_exe,top_cwd"
 
 mkdir -p "$LOG_DIR"
 
 while :; do
     log="$LOG_DIR/gpu-log-$(date +%F).csv"
-    [[ -s "$log" ]] || echo "$HEADER" > "$log"
+    first=""
+    [[ -s "$log" ]] && read -r first < "$log"
+    if [[ "$first" != "$HEADER" ]]; then
+        # A file started by an older version keeps its own columns.
+        [[ -s "$log" ]] && mv -f "$log" "${log%.csv}-old.csv"
+        echo "$HEADER" > "$log"
+    fi
 
     vram=$(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -n 1 | tr -d ' ')
+    apps=$(nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2>/dev/null | tr -d ' ')
     pid=$(pgrep -o -f '^/opt/google/chrome/chrome --type=gpu-process' || true)
     pid_vram="" handles="" limit=""
     if [[ -n "$pid" ]]; then
-        pid_vram=$(nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits 2>/dev/null \
-            | awk -F', *' -v p="$pid" '$1 == p { print $2 }')
+        pid_vram=$(awk -F, -v p="$pid" '$1 == p { print $2 }' <<<"$apps")
         # The size of /proc/<pid>/fd is the number of open handles.
         handles=$(stat -c %s "/proc/$pid/fd" 2>/dev/null || true)
         limit=$(awk '/^Max open files/ { print $4 }' "/proc/$pid/limits" 2>/dev/null || true)
     fi
-    echo "$(date +%T),${vram:-,},$pid,$pid_vram,$handles,$limit" >> "$log"
-    top=$(nvidia-smi --query-compute-apps=used_memory --format=csv,noheader,nounits 2>/dev/null | sort -n | tail -n 1 | tr -d ' ')
+    top_pid="" top="" top_exe="" top_cwd=""
+    IFS=, read -r top_pid top < <(sort -t, -k2,2n <<<"$apps" | tail -n 1)
+    if [[ "$top_pid" =~ ^[0-9]+$ ]]; then
+        top_exe=$(readlink "/proc/$top_pid/exe" 2>/dev/null || true)
+        top_cwd=$(readlink "/proc/$top_pid/cwd" 2>/dev/null || true)
+        top_exe="${top_exe##*/}" top_cwd="${top_cwd##*/}"
+        top_exe="${top_exe//,/_}" top_cwd="${top_cwd//,/_}"
+    fi
+    echo "$(date +%T),${vram:-,},$pid,$pid_vram,$handles,$limit,$top_pid,$top,$top_exe,$top_cwd" >> "$log"
     if [[ "$top" =~ ^[0-9]+$ ]] && (( top >= BUSY_MIB )); then
         date +%s > "$BUSY_FILE.tmp" && mv -f "$BUSY_FILE.tmp" "$BUSY_FILE"
     fi
