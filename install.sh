@@ -338,11 +338,29 @@ elif [[ "$DOTFILES_OS" == linux ]]; then
     fi
 
     # --- Install AUR packages ---
+    # An AUR package that replaces an installed one is left to a manual switch:
+    # pacman asks to remove the old package, --noconfirm answers no, and the
+    # whole AUR step fails. wezterm-nightly-bin replaces the Arch wezterm, whose
+    # removal would close every open WezTerm tab.
+    aur_replaces() {
+        case "$1" in
+            wezterm-nightly-bin) echo wezterm ;;
+        esac
+    }
+    aur_skip() {
+        local old
+        old=$(aur_replaces "$1")
+        [[ -n "$old" ]] && pacman -Q "$old" &>/dev/null && ! pacman -Q "$1" &>/dev/null
+    }
     if [[ "$DRY_RUN" == true ]]; then
         echo ""
         echo "AUR packages to install (from linux/pkglist/aur.txt):"
         while IFS= read -r pkg; do
             [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+            if aur_skip "$pkg"; then
+                echo "  ⚠ Would skip $pkg: it replaces the installed $(aur_replaces "$pkg"); switch by hand"
+                continue
+            fi
             yay -Qi "$pkg" &>/dev/null || echo "  → $pkg"
         done < "$DOTFILES_DIR/linux/pkglist/aur.txt"
     else
@@ -350,6 +368,10 @@ elif [[ "$DOTFILES_OS" == linux ]]; then
         aur_pkgs=()
         while IFS= read -r pkg; do
             [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+            if aur_skip "$pkg"; then
+                echo "⚠ Skipping $pkg: it replaces the installed $(aur_replaces "$pkg"); switch by hand"
+                continue
+            fi
             aur_pkgs+=("$pkg")
         done < "$DOTFILES_DIR/linux/pkglist/aur.txt"
         yay -S --needed --noconfirm "${aur_pkgs[@]}"
