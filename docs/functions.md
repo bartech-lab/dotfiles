@@ -363,7 +363,8 @@ brew cleanup --dry-run          # Preview cleanup separately
 **What it does:**
 1. Updates Homebrew metadata
 2. Upgrades all unpinned formulae
-3. Upgrades all unpinned casks
+3. Upgrades all unpinned casks, including apps that update themselves
+   (`--greedy-auto-updates`), so `brew bundle check` does not flag them
 4. Stops if any step fails
 
 Pinned formulae and casks are skipped by Homebrew. Use `brew pin node` (or

@@ -9,8 +9,10 @@ brewup() {
   echo "→ brew upgrade --formula"
   brew upgrade --formula || return
 
-  echo "→ brew upgrade --cask"
-  brew upgrade --cask || return
+  # Also upgrade casks that update themselves, so Brewfile checks stay clean.
+  # Not --greedy: it would reinstall wezterm@nightly (version :latest) every run.
+  echo "→ brew upgrade --cask --greedy-auto-updates"
+  brew upgrade --cask --greedy-auto-updates || return
 }
 
 brewupgrade() {
