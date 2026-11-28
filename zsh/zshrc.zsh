@@ -85,6 +85,7 @@ _zst_mark brew
     export PKG_CONFIG_PATH="/opt/homebrew/opt/blaze/share/pkgconfig:$PKG_CONFIG_PATH"
     export HOMEBREW_CASK_OPTS="--no-quarantine"
     export HOMEBREW_NO_ENV_HINTS=1
+    export HOMEBREW_NO_ANALYTICS=1
   fi
 
   # Linux-specific environment (NVIDIA Wayland)
