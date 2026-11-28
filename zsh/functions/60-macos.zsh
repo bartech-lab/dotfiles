@@ -20,6 +20,7 @@
 # - Keyboard: disable auto-capitalization, smart quotes, auto-correct
 # - Keyboard: the fn (globe) key does nothing (no emoji picker)
 # - Spotlight: results from apps and System Settings only
+# - Privacy: no analytics, improvement data sharing or personalised ads
 # - UI: faster window resize, expanded save panels, always show scrollbars
 # - Security: application firewall on, disable quarantine dialog, login window info
 # - System: disable boot sound, Photos auto-open
@@ -42,9 +43,33 @@ macos-defaults() {
     # Security: application firewall on; Apple-signed services (sshd, used for SSH over Tailscale) stay allowed
     sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on >/dev/null
 
+    # Privacy: no Mac analytics to Apple, no crash and usage data to app developers
+    sudo defaults write "/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist" AutoSubmit -bool false
+    sudo defaults write "/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist" ThirdPartyDataSubmit -bool false
+
     # Power: never sleep when idle, on battery or charger (sleep breaks SSH, Tailscale
     # and running jobs); the display still turns off and the screen still locks
     sudo pmset -a sleep 0
+
+    # ============================================
+    # PRIVACY: nothing shared to "help Apple improve"
+    # ============================================
+
+    # Improve Siri & Dictation off (2 = declined)
+    defaults write com.apple.assistant.support "Siri Data Sharing Opt-In Status" -int 2
+
+    # Spotlight: Help Apple Improve Search off (2 = declined)
+    defaults write com.apple.assistant.support "Search Queries Data Sharing Status" -int 2
+
+    # Improve Assistive Voice Features off
+    defaults write com.apple.Accessibility AXSAudioDonationSiriImprovementEnabled -bool false
+
+    # Apple Advertising: no personalised ads, no advertising identifier
+    defaults write com.apple.AdLib allowApplePersonalizedAdvertising -bool false
+    defaults write com.apple.AdLib allowIdentifierForAdvertising -bool false
+
+    # Look Up: no suggestions fetched from Apple
+    defaults write com.apple.lookup.shared LookupSuggestionsDisabled -bool true
 
     # Sound: turn off "Play user interface sound effects" (Trash, screenshot, etc.)
     defaults write NSGlobalDomain com.apple.sound.uiaudio.enabled -int 0

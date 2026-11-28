@@ -282,6 +282,12 @@ macos-disable-notification-sounds [--dry-run] [--verbose] [--exclude "App Name"]
 - Show IP/hostname/OS version in login window (click clock)
 - Never sleep when idle, on battery or charger (sudo); the screen still turns off and locks. Closing the lid still sleeps
 
+#### Privacy
+- No Mac analytics to Apple, no crash and usage data to app developers (sudo)
+- Improve Siri & Dictation, Help Apple Improve Search and Improve Assistive Voice Features off
+- No personalised ads, no advertising identifier
+- No Look Up suggestions from Apple
+
 #### Hot Corners
 - All corners disabled (no accidental triggers)
 
