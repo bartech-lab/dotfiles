@@ -22,10 +22,29 @@ esac
 STUB
     chmod +x "$ROOT/bin/nvidia-smi"
     rm -f "$ROOT/busy"
+    local rows_before rows
+    rows_before=$(rows)
     PATH="$ROOT/bin:$PATH" GAMING_GPU_LOG_DIR="$ROOT/log" GAMING_GPU_LOG_INTERVAL=0.2 \
-        GAMING_GPU_BUSY_FILE="$ROOT/busy" timeout 1 "$HERE/gaming-gpu-log"
+        GAMING_GPU_BUSY_FILE="$ROOT/busy" "$HERE/gaming-gpu-log" &
+    local logger=$!
+    # Wait for two new rows, not a fixed time: the suite runs under nice on a busy machine.
+    for _ in $(seq 300); do
+        rows=$(rows)
+        (( rows >= rows_before + 2 )) && break
+        sleep 0.1
+    done
+    kill "$logger"
+    wait "$logger" 2>/dev/null
+    (( rows >= rows_before + 2 )) || fail 'the logger wrote no rows within 30 s'
 }
 log_file() { echo "$ROOT/log/gpu-log-$(date +%F).csv"; }
+# Data rows in today's file whose header is the current one.
+rows() {
+    local f
+    f=$(log_file)
+    [[ -s "$f" && "$(head -n 1 "$f")" == *top_cwd ]] || { echo 0; return; }
+    echo $(( $(wc -l < "$f") - 1 ))
+}
 # Column $1 (by header name) of the last row.
 last_col() {
     awk -F, -v c="$1" 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == c) n = i; next } { v = $n } END { print v }' "$(log_file)"
@@ -33,7 +52,7 @@ last_col() {
 
 # A real process to stand in for ComfyUI: python in a directory whose name has a comma.
 mkdir -p "$ROOT/Comfy,UI"
-(cd "$ROOT/Comfy,UI" && exec sleep 30) &
+(cd "$ROOT/Comfy,UI" && exec sleep 300) &
 HOLDER=$!
 sleep 0.2
 
