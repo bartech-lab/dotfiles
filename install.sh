@@ -901,6 +901,9 @@ if [[ "$DOTFILES_OS" == linux ]]; then
     # Spectacle draws on the AMD integrated GPU, so a full NVIDIA card (ComfyUI) cannot crash screenshots
     config_symlinks "$DOTFILES_DIR/linux/systemd/app-org.kde.spectacle.service.d/amd-gpu.conf" "$HOME/.config/systemd/user/app-org.kde.spectacle.service.d/amd-gpu.conf" "Spectacle on AMD GPU"
 
+    # Haruna draws on the AMD integrated GPU, so a full NVIDIA card cannot blank its first frame
+    config_symlinks "$DOTFILES_DIR/linux/systemd/app-org.kde.haruna@.service.d/amd-gpu.conf" "$HOME/.config/systemd/user/app-org.kde.haruna@.service.d/amd-gpu.conf" "Haruna on AMD GPU"
+
     # WezTerm (every agent session and its tests): throttle at 55% of RAM, kill inside WezTerm only at 70%, keep other tabs alive
     config_symlinks "$DOTFILES_DIR/linux/systemd/app-org.wezfurlong.wezterm@.service.d/memory-cap.conf" "$HOME/.config/systemd/user/app-org.wezfurlong.wezterm@.service.d/memory-cap.conf" "WezTerm memory cap"
     config_symlinks "$DOTFILES_DIR/linux/systemd/wezterm-mem-guard.service" "$HOME/.config/systemd/user/wezterm-mem-guard.service" "WezTerm memory guard unit"
