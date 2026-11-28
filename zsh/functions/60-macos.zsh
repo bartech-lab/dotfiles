@@ -209,7 +209,8 @@ macos-defaults() {
     defaults -currentHost write com.apple.Spotlight MenuItemHidden -int 1
 
     # Spotlight: show only apps and System Settings. macOS 26 lists the categories to
-    # HIDE in EnabledPreferenceRules, despite the name
+    # HIDE in EnabledPreferenceRules, despite the name (checked against a toggle made in
+    # System Settings). Takes effect at the next login; System Settings applies it live.
     defaults write com.apple.Spotlight EnabledPreferenceRules -array \
         System.files System.folders System.iphoneApps System.menuItems Custom.relatedContents \
         com.apple.AddressBook com.apple.AppStore com.apple.Dictionary com.apple.MobileSMS \
@@ -217,7 +218,7 @@ macos-defaults() {
         com.apple.calculator com.apple.clock com.apple.freeform com.apple.games com.apple.iBooksX \
         com.apple.iCal com.apple.iWork.Keynote com.apple.iWork.Numbers com.apple.iWork.Pages \
         com.apple.mail com.apple.mobilephone com.apple.news com.apple.podcasts \
-        com.apple.reminders com.apple.shortcuts com.apple.tips
+        com.apple.reminders com.apple.shortcuts com.apple.tips net.whatsapp.WhatsApp
     
     # Keyboard: set fast but comfortable key repeat rate (2 = fast, 6 = default)
     defaults write NSGlobalDomain KeyRepeat -int 5
