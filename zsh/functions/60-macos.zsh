@@ -14,7 +14,7 @@
 # - Finder: new window opens to the home folder, show Library folder
 # - Finder: disable animations, extension change warnings
 # - Finder: no .DS_Store on network/USB volumes
-# - Finder: every icon and list view sorts by kind by default
+# - Finder: every icon and list view sorts by kind, so icons reflow to the window width
 # - Screenshots: save to Downloads, disable shadow, PNG format
 # - Keyboard: disable press-and-hold, enable fast key repeat
 # - Keyboard: disable auto-capitalization, smart quotes, auto-correct
@@ -184,7 +184,7 @@ macos-defaults() {
     finder_plist=$(mktemp -t finder-prefs) || return 1
     defaults export com.apple.finder "$finder_plist"
     local view
-    for view in StandardViewSettings FK_StandardViewSettings DesktopViewSettings; do
+    for view in StandardViewSettings FK_StandardViewSettings DesktopViewSettings TrashViewSettings; do
         /usr/libexec/PlistBuddy -c "Delete :${view}:IconViewSettings:arrangeBy" "$finder_plist" 2>/dev/null
         /usr/libexec/PlistBuddy -c "Add :${view}:IconViewSettings:arrangeBy string kind" "$finder_plist"
     done
@@ -194,6 +194,9 @@ macos-defaults() {
     done
     defaults import com.apple.finder "$finder_plist"
     rm -f "$finder_plist"
+    # Folders opened before then keep their own "None" or "Snap to Grid" view; switch those to Kind too.
+    # The Finder restart at the end loads the patched views.
+    python3 "$HOME/dotfiles/scripts/finder-sort-folders.py"
 
     # ============================================
     # SCREENSHOT SETTINGS
