@@ -489,6 +489,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
 
+    def server_bind(self):
+        # HTTPServer looks up the host's name in DNS before it listens; a slow
+        # resolver (Tailscale on macOS answers the 127.0.0.1 lookup) delays startup.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
 
 if __name__ == "__main__":
     Server(LISTEN, Handler).serve_forever()

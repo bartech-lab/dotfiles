@@ -178,6 +178,22 @@ class ProxyCase(unittest.TestCase):
         return json.loads(recs[0]["body"])
 
 
+class StartupTest(ProxyCase):
+    def test_it_listens_while_reverse_dns_hangs(self):
+        # On a Mac on Tailscale, the reverse lookup of 127.0.0.1 goes to a remote resolver.
+        hook = os.path.join(self.tmp.name, "slow-dns")
+        os.mkdir(hook)
+        with open(os.path.join(hook, "sitecustomize.py"), "w") as f:
+            f.write("import socket, time\n"
+                    "def hang(*args, **kwargs):\n"
+                    "    time.sleep(30)\n"
+                    "    raise OSError('dns timed out')\n"
+                    "socket.getfqdn = socket.gethostbyaddr = hang\n")
+        port = self.start(PYTHONPATH=hook)
+        status, _, _ = call(port, "GET", "/v1/models")
+        self.assertEqual(status, 200)
+
+
 class AuthTest(ProxyCase):
     def test_missing_key_gets_401_authentication_error_and_upstream_sees_nothing(self):
         port = self.start()
