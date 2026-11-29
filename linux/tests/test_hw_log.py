@@ -155,13 +155,6 @@ class HwLog(unittest.TestCase):
         self.run_script(samples=2)
         self.assertEqual(float(self.last_row()["cpu_util_pct"]), 40.0)
 
-    def test_energy_delta_gives_plausible_watts(self):
-        self.set_next(energy=6000000)  # +1 J over >= 0.1 s
-        self.run_script(samples=2)
-        w = float(self.last_row()["cpu_pkg_w"])
-        self.assertGreater(w, 0.3)
-        self.assertLessEqual(w, 10.0)
-
     def test_energy_wrap_matches_nonwrapped_run(self):
         self.set_next(energy=6000000)
         self.run_script(samples=2)

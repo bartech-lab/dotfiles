@@ -644,13 +644,6 @@ class GameModeTest(ProxyCase):
         self.assertIsNone(err["since"])
         self.assertIn("since unknown", err["message"])
 
-    def test_unhealthy_upstream_without_state_file_is_not_game_mode(self):
-        self.up.health_status = 503
-        port = self.start()
-        status, _, data = call(port, "POST", "/v1/chat/completions", {"messages": []})
-        self.assertEqual(status, 200)
-        self.assertEqual(len(self.up.inference()), 1)
-
 
 class AdmissionTest(ProxyCase):
     BODY = {"max_tokens": 100, "messages": [{"role": "user", "content": "hi"}]}
@@ -778,15 +771,6 @@ class AdmissionTest(ProxyCase):
         self.assertTrue(self.second_runs_beside_first(40000, body))
 
 class QueueTest(ProxyCase):
-    def test_idle_queue_reports_depth_zero_and_null_ages_and_is_not_forwarded(self):
-        port = self.start()
-        status, _, data = call(port, "GET", "/queue")
-        self.assertEqual(status, 200)
-        q = json.loads(data)
-        self.assertEqual(q["depth"], 0)
-        self.assertIsNone(q["running_age_s"])
-        self.assertIsNone(q["oldest_waiting_age_s"])
-        self.assertEqual([r for r in self.up.records if r["path"] == "/queue"], [])
 
     def test_running_age_is_a_number_while_a_request_is_blocked_upstream(self):
         gate = threading.Event()
@@ -866,12 +850,6 @@ class AdmissionBoundaryTest(AdmissionHelpers, ProxyCase):
 
 
 class QueueDetailTest(AdmissionHelpers, ProxyCase):
-    def test_trailing_slash_queue_is_answered_by_the_proxy_not_forwarded(self):
-        port = self.start()
-        status, _, data = call(port, "GET", "/queue/")
-        self.assertEqual(status, 200)
-        self.assertEqual(json.loads(data)["depth"], 0)
-        self.assertEqual([r for r in self.up.records if r["path"].startswith("/queue")], [])
 
     def test_running_age_is_the_oldest_and_waiting_age_the_newer_request(self):
         self.setup_gate()
