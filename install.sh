@@ -277,9 +277,10 @@ com.bartech.ai-caffeine
 com.bartech.logbook-sync
 com.bartech.chrome-share-extensions
 com.bartech.mic-camera-defaults
+com.bartech.safari-webdriver
 HEARTBEATCONF
     else
-        for label in com.bartech.chrome-share-extensions com.bartech.mic-camera-defaults; do
+        for label in com.bartech.chrome-share-extensions com.bartech.mic-camera-defaults com.bartech.safari-webdriver; do
             grep -qx "$label" ~/.config/launchd-heartbeat/monitored-labels.conf \
                 || echo "$label" >> ~/.config/launchd-heartbeat/monitored-labels.conf
         done
@@ -300,6 +301,15 @@ if [[ "$DOTFILES_OS" == macos ]]; then
         echo "  → Would run mic-camera-defaults/setup.sh (LaunchAgent com.bartech.mic-camera-defaults)"
     else
         bash "$DOTFILES_DIR/mic-camera-defaults/setup.sh"
+    fi
+fi
+
+# Safari WebDriver server in the desktop session, for real-Safari tests over SSH (macOS only; see safari-webdriver/README.md)
+if [[ "$DOTFILES_OS" == macos ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  → Would run safari-webdriver/setup.sh (LaunchAgent com.bartech.safari-webdriver)"
+    else
+        bash "$DOTFILES_DIR/safari-webdriver/setup.sh"
     fi
 fi
 

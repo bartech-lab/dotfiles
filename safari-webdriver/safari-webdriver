@@ -1,0 +1,4 @@
+#!/bin/sh
+# LaunchAgent com.bartech.safari-webdriver: Safari's WebDriver server on 127.0.0.1, started inside the desktop session.
+# A safaridriver started from an SSH login cannot open Safari ("timed out while connecting to a Safari instance").
+exec /usr/bin/safaridriver -p "${SAFARI_WEBDRIVER_PORT:-4445}"

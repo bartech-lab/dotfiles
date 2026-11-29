@@ -1,0 +1,13 @@
+#!/bin/sh
+# safari-reset: unstick Safari automation. Quits Safari, restarts the safari-webdriver agent, waits until it is ready.
+# Use it when a new session fails with "The session timed out while connecting to a Safari instance".
+set -u
+port="${SAFARI_WEBDRIVER_PORT:-4445}"
+osascript -e 'quit app "Safari"' >/dev/null 2>&1 || true
+launchctl kickstart -k "gui/$(id -u)/com.bartech.safari-webdriver" || exit 1
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if curl -fs "http://127.0.0.1:${port}/status" | grep -q '"ready":true'; then echo "safari-webdriver ready on ${port}"; exit 0; fi
+    sleep 1
+done
+echo "safari-reset: safari-webdriver not ready on ${port} after 10 s" >&2
+exit 1
