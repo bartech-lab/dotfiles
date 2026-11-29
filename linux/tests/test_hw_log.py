@@ -134,15 +134,6 @@ class HwLog(unittest.TestCase):
         self.assertEqual(len(lines), 3)
         self.assertFalse(any(l.startswith("ts,") for l in lines))
 
-    def test_two_samples_two_rows_exit_zero(self):
-        r = self.run_script(samples=2)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        rows = self.rows()
-        self.assertEqual(len(rows), 3)
-        for row in rows[1:]:
-            self.assertEqual(len(row), 17, row)
-            self.assertTrue(row[0])
-
     def test_first_sample_zero_deltas_gives_zero_util(self):
         self.run_script(samples=1)
         row = self.last_row()

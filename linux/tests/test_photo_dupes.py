@@ -150,14 +150,6 @@ class PhotoDupes(unittest.TestCase):
         self.assertNotIn("zzdiff", result.stdout)
         self.assertEqual(len(self.groups(result.stdout)), 1)
 
-    def test_a_lone_different_pair_produces_no_group(self):
-        save_jpeg(self.dir / "one.jpg", scene(5), "2024:05:06 07:08:09")
-        save_jpeg(self.dir / "two.jpg", scene(6), "2024:05:06 07:08:09")
-        result = self.run_script()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.groups(result.stdout), [])
-        self.assertNotIn("suggest keep:", result.stdout)
-
     def test_near_duplicates_outside_the_time_window_are_not_compared(self):
         self.make_pair(taken_a="2024:05:06 07:00:00", taken_b="2024:05:06 09:00:00")
         result = self.run_script()

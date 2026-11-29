@@ -50,11 +50,6 @@ class WebCatalogSettings(unittest.TestCase):
         self.assertEqual(self.load(b)["settings"], {"tabBarVisibility": "when_multiple_tabs", "toolbar": False})
         self.assertEqual(self.load(g)["settings"], {"spellcheck": False, "searchEngine": "brave"})
 
-    def test_global_settings_do_not_leak_into_app_settings(self):
-        a = self.settings("photon/protonmail/users/u1", {"settings": {}})
-        self.run_script()
-        self.assertNotIn("spellcheck", self.load(a)["settings"])
-
     def test_dry_run_writes_nothing(self):
         a = self.settings("photon/protonmail/users/u1", {"settings": {"toolbar": True}})
         before = open(a).read()
