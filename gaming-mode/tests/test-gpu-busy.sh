@@ -3,6 +3,7 @@
 # of graphics memory, so the heartbeat counts idle time, not total game-mode time.
 # Each row also names the process holding the most graphics memory.
 set -u
+[[ "$(uname -s)" == Linux ]] || { echo "SKIP: gaming-gpu-log is Linux-only (reads /proc)"; exit 0; }
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT=$(mktemp -d)
 HOLDER=""
