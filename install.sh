@@ -276,10 +276,13 @@ com.user.brewautoupdate
 com.bartech.ai-caffeine
 com.bartech.logbook-sync
 com.bartech.chrome-share-extensions
+com.bartech.mic-voice-isolation
 HEARTBEATCONF
     else
-        grep -qx 'com.bartech.chrome-share-extensions' ~/.config/launchd-heartbeat/monitored-labels.conf \
-            || echo 'com.bartech.chrome-share-extensions' >> ~/.config/launchd-heartbeat/monitored-labels.conf
+        for label in com.bartech.chrome-share-extensions com.bartech.mic-voice-isolation; do
+            grep -qx "$label" ~/.config/launchd-heartbeat/monitored-labels.conf \
+                || echo "$label" >> ~/.config/launchd-heartbeat/monitored-labels.conf
+        done
         # The domt4 agent is gone; monitoring its label alerts forever.
         sed -i '' 's|^com\.github\.domt4\.homebrew-autoupdate$|com.user.brewautoupdate|' \
             ~/.config/launchd-heartbeat/monitored-labels.conf
@@ -290,6 +293,15 @@ ensure_launchagent_plist "com.user.gitautopull" "$HOME/.config/git-auto-pull/git
 ensure_launchagent_plist "com.user.launchdheartbeat" "$HOME/.config/launchd-heartbeat/launchd-heartbeat" 3600
 # Share hand-installed Chrome extensions with every Chrome profile (scripts/browser-prefs.py --share-installed)
 ensure_launchagent_plist "com.bartech.chrome-share-extensions" "$DOTFILES_DIR/scripts/chrome-share-extensions" 3600
+
+# Voice Isolation mic mode for every app that uses the mic (macOS only; see mic-voice-isolation/README.md)
+if [[ "$DOTFILES_OS" == macos ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  → Would run mic-voice-isolation/setup.sh (LaunchAgent com.bartech.mic-voice-isolation)"
+    else
+        bash "$DOTFILES_DIR/mic-voice-isolation/setup.sh"
+    fi
+fi
 
 # ai-caffeine service (keep awake while AI agent sessions run; KeepAlive daemon)
 if [[ "$DRY_RUN" == true ]]; then

@@ -215,6 +215,15 @@ bash setup.sh
 
 See [ai-caffeine README](../ai-caffeine/README.md) for mechanisms and tuning.
 
+## Mic mode: Voice Isolation (macOS)
+
+Installed automatically by `./install.sh` on macOS. A LaunchAgent sets the
+Voice Isolation mic mode for every app the first time it uses the mic, then
+leaves that app alone, so a later choice in the Mic Mode menu sticks. Check the
+mode per app with `~/dotfiles/mic-voice-isolation/mic-voice-isolation --status`.
+
+See [mic-voice-isolation README](../mic-voice-isolation/README.md) for limits.
+
 ## Spotify settings
 
 `install.sh` writes `config/spotify/user-prefs` (very high quality, no normalization, no automix) into each

@@ -1,0 +1,34 @@
+#!/bin/bash
+# LaunchAgent com.bartech.mic-voice-isolation (macOS, KeepAlive): sets the
+# "Voice Isolation" mic mode for each app the first time it uses the mic, then
+# leaves that app alone. Builds the Swift agent when its source changes.
+# Pass --once or --status through to the agent for a manual run.
+set -u
+export PATH="/usr/bin:/bin"
+dir="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
+src="$dir/mic-voice-isolation.swift"
+bin="$HOME/.local/libexec/mic-voice-isolation-agent"
+status="$HOME/.local/bin/job-status"
+
+report_fail() {
+    [[ -x "$status" ]] && "$status" fail mic-voice-isolation "$1" --max-age 2
+    echo "mic-voice-isolation: $1" >&2
+}
+
+if [[ ! -x "$bin" || "$src" -nt "$bin" ]]; then
+    mkdir -p "$(dirname "$bin")"
+    if ! swiftc -O "$src" -o "$bin.tmp" 2>&1; then
+        report_fail "swiftc failed to build the agent"
+        exit 0
+    fi
+    mv -f "$bin.tmp" "$bin"
+fi
+
+"$bin" "$@"
+code=$?
+# A non-zero exit means macOS changed the private mic-mode functions. Stay down
+# (exit 0, KeepAlive only restarts on failure) and let the heartbeat alert.
+if (( code != 0 )); then
+    report_fail "agent exited with code $code; see ~/Library/Logs/mic-voice-isolation.log"
+fi
+exit 0
