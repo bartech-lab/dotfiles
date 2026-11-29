@@ -1,13 +1,17 @@
 #!/usr/bin/python3 -I
-"""Drop DrKonqi crash notifications for Playwright test browsers and /spare Stryker runs, pass every other crash on.
+"""Drop DrKonqi crash notifications for Playwright test browsers, /spare Stryker runs and Brave link hand-offs,
+pass every other crash on.
 
 systemd hands the accepted socket over as fd 3 (LISTEN_FDS). The crash record (journal JSON, sorted keys) is
 peeked, not read, so the real launcher still receives it unchanged after exec (same PID, so LISTEN_PID holds).
 The first packet ends before COREDUMP_EXE, so the match uses the first word of COREDUMP_CMDLINE.
 Stryker breaks code on purpose, so its node test runs abort by design; they run in the spare-stryker.scope
 cgroup (COREDUMP_CGROUP sorts before COREDUMP_CMDLINE, so it is in the first packet).
+A link opened while Brave runs starts a second Brave that hands the link over and quits at once; its zygote then
+fails "Sending zygote magic failed" and traps. Only a zygote that logged that line in its own cgroup is dropped.
 If DrKonqi changes how it passes the record, every crash still reaches DrKonqi, and an ops alert says so.
 """
+import json
 import os
 import re
 import socket
@@ -20,6 +24,9 @@ VENDOR_UNIT = "/usr/lib/systemd/user/drkonqi-coredump-launcher@.service"
 CMDLINE = re.compile(rb'"COREDUMP_CMDLINE"\s*:\s*"([^"]*)"')
 IGNORED = re.compile(rb'^[^ ]*/ms-playwright/chromium(_headless_shell)?-\d+/')
 IGNORED_CGROUP = re.compile(rb'"COREDUMP_CGROUP"\s*:\s*"[^"]*/spare-stryker\.scope"')
+CGROUP = re.compile(rb'"COREDUMP_CGROUP"\s*:\s*("(?:[^"\\]|\\.)*")')
+BRAVE_ZYGOTE = re.compile(rb"^(\$')?/opt/brave-bin/brave --type=zygote ")
+HANDOFF = "Sending zygote magic failed"
 STAMP = os.path.expanduser("~/.local/state/drkonqi-launcher-filter.alerted")
 
 
@@ -51,6 +58,19 @@ def vendor_changed():
     return None
 
 
+def brave_handoff(data):
+    m = CGROUP.search(data)
+    if not m:
+        return False
+    cgroup = json.loads(m.group(1))
+    try:
+        out = subprocess.run(["journalctl", "--user", "-q", "-o", "cat", "--since", "-2min", "-g", HANDOFF,
+                              f"_SYSTEMD_CGROUP={cgroup}"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return HANDOFF in out
+
+
 def main():
     changed = vendor_changed()
     if changed:
@@ -71,6 +91,9 @@ def main():
         sys.exit(0)
     if IGNORED_CGROUP.search(data):
         print("ignored a Stryker test-run crash", file=sys.stderr)
+        sys.exit(0)
+    if BRAVE_ZYGOTE.search(m.group(1)) and brave_handoff(data):
+        print("ignored a Brave link hand-off crash", file=sys.stderr)
         sys.exit(0)
 
 

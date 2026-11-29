@@ -18,6 +18,11 @@ FILTER = Path(__file__).resolve().parents[1] / "bin" / "drkonqi-launcher-filter"
 HEADLESS = ("/home/u/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/"
             "chrome-headless-shell --type=renderer --enable-automation")
 DOCKER_CHROMIUM = "/ms-playwright/chromium-1248/chrome-linux64/chrome --type=renderer"
+BRAVE_ZYGOTE = ("$'/opt/brave-bin/brave --type=zygote --crashpad-handler-pid=4055650 --enable-crash-reporter=, "
+                "--change-stack-guard-on-fork=enable'")
+BRAVE_CGROUP = ("/user.slice/user-1000.slice/user@1000.service/app.slice/"
+                "app-brave\\x2dbrowser@6e39aa6c63b6427da3c466b336dec91b.service")
+HANDOFF = "[3:3:0100/000000.514696:FATAL:content/zygote/zygote_linux.cc:138] Check failed: . Sending zygote magic failed"
 
 
 def record(cmdline=None, **extra):
@@ -46,6 +51,17 @@ class FilterTest(unittest.TestCase):
         self.launcher.chmod(0o755)
         self.unit = self.tmp / "drkonqi-coredump-launcher@.service"
         self.set_vendor_exec(f"ExecStart={self.launcher}")
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        self.journal_says(None, "")
+
+    def journal_says(self, cgroup, message):
+        """Stub journalctl: prints message only for a query on exactly this unescaped cgroup."""
+        stub = self.bin / "journalctl"
+        stub.write_text(f"#!{sys.executable}\nimport sys\n"
+                        f"if {f'_SYSTEMD_CGROUP={cgroup}'!r} in sys.argv and {message!r}:\n"
+                        f"    print({message!r}); sys.exit(0)\nsys.exit(1)\n")
+        stub.chmod(0o755)
 
     def set_vendor_exec(self, *lines):
         self.unit.write_text("[Unit]\nDescription=x\n\n[Service]\n" + "\n".join(lines) + "\n")
@@ -60,7 +76,7 @@ class FilterTest(unittest.TestCase):
         script.write_text(src)
         a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         a.send(data)
-        env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
+        env = {"HOME": str(self.home), "PATH": f"{self.bin}:{os.environ['PATH']}"}
         if listen_fds is not None:
             env["LISTEN_FDS"] = listen_fds
         proc = subprocess.run(["sh", "-c", 'exec 3<&"$0"; exec "$@"', str(b.fileno()), sys.executable, "-I",
@@ -118,6 +134,21 @@ class FilterTest(unittest.TestCase):
 
     def test_other_ms_playwright_browser_is_not_dropped(self):
         self.assert_passed_unchanged(record("/home/b/.cache/ms-playwright/firefox-1490/firefox/firefox"),
+                                     notified=False)
+
+    def test_brave_zygote_that_lost_its_launcher_is_dropped(self):
+        self.journal_says(BRAVE_CGROUP, HANDOFF)
+        proc = self.run_filter(record(BRAVE_ZYGOTE, COREDUMP_CGROUP=BRAVE_CGROUP))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIsNone(self.launched_with(), "a Brave hand-off crash reached DrKonqi")
+
+    def test_brave_zygote_crash_without_the_hand_off_message_reaches_drkonqi(self):
+        self.journal_says(BRAVE_CGROUP, "")
+        self.assert_passed_unchanged(record(BRAVE_ZYGOTE, COREDUMP_CGROUP=BRAVE_CGROUP), notified=False)
+
+    def test_other_brave_process_reaches_drkonqi_even_after_a_hand_off(self):
+        self.journal_says(BRAVE_CGROUP, HANDOFF)
+        self.assert_passed_unchanged(record("/opt/brave-bin/brave --type=renderer", COREDUMP_CGROUP=BRAVE_CGROUP),
                                      notified=False)
 
     def test_missing_cmdline_passes_and_alerts(self):
