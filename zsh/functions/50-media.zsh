@@ -776,21 +776,27 @@ video-to-gif() {
         hwaccel_args=(-hwaccel cuda)
     fi
 
-    ffmpeg \
-        -hide_banner -loglevel error -stats \
-        "${hwaccel_args[@]}" \
-        -i "$input" \
-        -filter_complex "\
+    local filter="\
 mpdecimate,\
 setpts=N/FRAME_RATE/TB,\
 fps=${fps},\
 scale=${scale}:-1:flags=lanczos,\
 split[s0][s1];\
 [s0]palettegen=max_colors=96:stats_mode=diff[p];\
-[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
-        -loop 0 "$output"
+[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
 
+    ffmpeg -hide_banner -loglevel error -stats "${hwaccel_args[@]}" \
+        -i "$input" -filter_complex "$filter" -loop 0 "$output"
     local rc=$?
+
+    # A busy or missing GPU fails the hardware decoder; decode on the CPU instead
+    if (( rc != 0 && ${#hwaccel_args} )); then
+        echo "   hardware decoding failed, retrying on the CPU"
+        rm -f -- "$output"
+        ffmpeg -hide_banner -loglevel error -stats \
+            -i "$input" -filter_complex "$filter" -loop 0 "$output"
+        rc=$?
+    fi
 
     if (( rc == 0 )); then
         echo

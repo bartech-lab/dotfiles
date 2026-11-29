@@ -192,4 +192,15 @@ out=$(video-to-gif in.mp4 f4.gif 4 2>&1); rc=$?
 frames_4=$(probe -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 f4.gif)
 (( frames_4 > 0 && frames_4 < frames_default )) || fail "fps 4 frames=$frames_4 default frames=$frames_default rc=$rc out=$out"
 
+real_ffmpeg=$(command -v ffmpeg)
+print -rl -- '#!/bin/sh' 'for a in "$@"; do [ "$a" = -hwaccel ] && { echo "Device creation failed" >&2; exit 187; }; done' "exec $real_ffmpeg \"\$@\"" > "$FAKEBIN/ffmpeg"
+print -rl -- '#!/bin/sh' 'exit 0' > "$FAKEBIN/nvidia-smi"
+chmod +x "$FAKEBIN/ffmpeg" "$FAKEBIN/nvidia-smi"
+rehash
+out=$(video-to-gif in.mp4 nogpu.gif 2>&1); rc=$?
+rm -f "$FAKEBIN/ffmpeg" "$FAKEBIN/nvidia-smi"
+rehash
+(( rc == 0 )) || fail "gif with a failing hardware decoder rc=$rc out=$out"
+[[ $(head -c 4 nogpu.gif) == GIF8 ]] || fail "nogpu.gif not a GIF rc=$rc out=$out"
+
 print -- "PASS: zsh media function tests"
