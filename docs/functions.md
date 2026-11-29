@@ -621,6 +621,7 @@ Applies performance-focused defaults: disables animations, enables fast key repe
 | `photo-dupes [--out DIR] [--window S] [--threshold T] DIR...` | Report exact and near-duplicate photos (shots within a minute that look alike) with a sharpness score, a suggested keeper and contact sheets; changes nothing |
 | `photo-shrink [--apply] DIR...` | Shrink phone photos to JPG keeping HDR: copy the iPhone ProRAW embedded HDR JPEG out byte for byte, rename JPEGs saved as `.DNG`, re-save quality-100 JPGs, PNG and HEIC at quality 90; skips any file with an HDR gain map; dry run unless `--apply`, originals go to the trash |
 | `sgsearch` | Code search across public repositories through Sourcegraph's public API |
+| `video-shrink [--apply] DIR\|FILE...` | Shrink videos to HEVC 10-bit mp4 (x265 slow CRF 22) keeping HDR, Dolby Vision 8.4, sound, every frame timestamp, dates and Apple camera metadata (date, model, lens); skips original iPhone 4K clips and untested colour formats; checks decode, frames, sync, audio bytes, metadata, size (saves 10%+), a quality floor and playback in Apple's AVFoundation on a Mac over SSH (`VS_MAC`, default `mac`); a file that fails any check keeps its original; dry run unless `--apply`, originals go to the trash |
 | `ydotool-autoclick-toggle` | Start or stop the left-button autoclicker (`autoclicker.service`); bound to Ctrl+Alt+. |
 
 `demo-wake-ping.timer` keeps the free Render e2e-casebook demo awake.

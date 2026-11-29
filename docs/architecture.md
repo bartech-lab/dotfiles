@@ -42,6 +42,7 @@ dotfiles/
 │   ├── wezterm/wezterm.lua
 │   └── yt-dlp/config
 ├── linux/                    # Linux-only setup
+│   ├── lib/video-shrink/     # helpers for `video-shrink`: Apple metadata box copy, Mac playback check
 │   ├── pkglist/              # pacman and AUR package lists
 │   └── plasma/               # Plasma panel script (`kde-panel`) and settings table (`kde-settings`)
 ├── brew-autoupdate/          # Daily Homebrew formula updates (macOS LaunchAgent)
