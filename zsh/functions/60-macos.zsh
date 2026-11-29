@@ -64,7 +64,7 @@ _macos_finder_list_widths() {
 # - Security: application firewall on, disable quarantine dialog, login window info
 # - System: disable boot sound, Photos auto-open
 # - Power: never sleep when idle; the screen still dims, turns off and locks
-# - Sound: no interface sound effects
+# - Sound: no interface sound effects, no sound on volume change
 # - Apps: VS Code, Spotify, Docker, Slack defaults
 macos-defaults() {
     echo "Applying macOS system defaults..."
@@ -112,6 +112,9 @@ macos-defaults() {
 
     # Sound: turn off "Play user interface sound effects" (Trash, screenshot, etc.)
     defaults write NSGlobalDomain com.apple.sound.uiaudio.enabled -int 0
+
+    # Sound: turn off "Play feedback when volume is changed"
+    defaults write NSGlobalDomain com.apple.sound.beep.feedback -int 0
     
     # ============================================
     # DOCK SETTINGS
@@ -481,6 +484,7 @@ macos-defaults() {
     echo "  • Stage Manager disabled"
     echo "  • Boot sound disabled"
     echo "  • Interface sound effects off"
+    echo "  • No sound on volume change"
     echo "  • Chrome backswipe disabled"
     echo "  • Photos won't auto-open on device connect"
 }
