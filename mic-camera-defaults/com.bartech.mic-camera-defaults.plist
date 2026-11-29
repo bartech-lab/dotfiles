@@ -3,10 +3,10 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.bartech.mic-voice-isolation</string>
+    <string>com.bartech.mic-camera-defaults</string>
     <key>ProgramArguments</key>
     <array>
-        <string>__DOTFILES__/mic-voice-isolation/mic-voice-isolation</string>
+        <string>__DOTFILES__/mic-camera-defaults/mic-camera-defaults</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -18,8 +18,8 @@
     <key>ProcessType</key>
     <string>Background</string>
     <key>StandardOutPath</key>
-    <string>__HOME__/Library/Logs/mic-voice-isolation.log</string>
+    <string>__HOME__/Library/Logs/mic-camera-defaults.log</string>
     <key>StandardErrorPath</key>
-    <string>__HOME__/Library/Logs/mic-voice-isolation.log</string>
+    <string>__HOME__/Library/Logs/mic-camera-defaults.log</string>
 </dict>
 </plist>

@@ -276,10 +276,10 @@ com.user.brewautoupdate
 com.bartech.ai-caffeine
 com.bartech.logbook-sync
 com.bartech.chrome-share-extensions
-com.bartech.mic-voice-isolation
+com.bartech.mic-camera-defaults
 HEARTBEATCONF
     else
-        for label in com.bartech.chrome-share-extensions com.bartech.mic-voice-isolation; do
+        for label in com.bartech.chrome-share-extensions com.bartech.mic-camera-defaults; do
             grep -qx "$label" ~/.config/launchd-heartbeat/monitored-labels.conf \
                 || echo "$label" >> ~/.config/launchd-heartbeat/monitored-labels.conf
         done
@@ -294,12 +294,12 @@ ensure_launchagent_plist "com.user.launchdheartbeat" "$HOME/.config/launchd-hear
 # Share hand-installed Chrome extensions with every Chrome profile (scripts/browser-prefs.py --share-installed)
 ensure_launchagent_plist "com.bartech.chrome-share-extensions" "$DOTFILES_DIR/scripts/chrome-share-extensions" 3600
 
-# Voice Isolation mic mode for every app that uses the mic (macOS only; see mic-voice-isolation/README.md)
+# Default mic mode and camera effects for every app (macOS only; see mic-camera-defaults/README.md)
 if [[ "$DOTFILES_OS" == macos ]]; then
     if [[ "$DRY_RUN" == true ]]; then
-        echo "  → Would run mic-voice-isolation/setup.sh (LaunchAgent com.bartech.mic-voice-isolation)"
+        echo "  → Would run mic-camera-defaults/setup.sh (LaunchAgent com.bartech.mic-camera-defaults)"
     else
-        bash "$DOTFILES_DIR/mic-voice-isolation/setup.sh"
+        bash "$DOTFILES_DIR/mic-camera-defaults/setup.sh"
     fi
 fi
 

@@ -1,18 +1,19 @@
 #!/bin/bash
-# LaunchAgent com.bartech.mic-voice-isolation (macOS, KeepAlive): sets the
-# "Voice Isolation" mic mode for each app the first time it uses the mic, then
-# leaves that app alone. Builds the Swift agent when its source changes.
-# Pass --once or --status through to the agent for a manual run.
+# LaunchAgent com.bartech.mic-camera-defaults (macOS, KeepAlive): gives every app the
+# default Mic Mode (Voice Isolation) and camera effects (Center Stage and
+# Portrait on, gesture reactions off) once, keeps later manual choices, and
+# puts settings back if macOS resets them. Builds the Swift agent when its
+# source changes. Pass --once or --status through for a manual run.
 set -u
 export PATH="/usr/bin:/bin"
 dir="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
-src="$dir/mic-voice-isolation.swift"
-bin="$HOME/.local/libexec/mic-voice-isolation-agent"
+src="$dir/mic-camera-defaults.swift"
+bin="$HOME/.local/libexec/mic-camera-defaults-agent"
 status="$HOME/.local/bin/job-status"
 
 report_fail() {
-    [[ -x "$status" ]] && "$status" fail mic-voice-isolation "$1" --max-age 26
-    echo "mic-voice-isolation: $1" >&2
+    [[ -x "$status" ]] && "$status" fail mic-camera-defaults "$1" --max-age 26
+    echo "mic-camera-defaults: $1" >&2
 }
 
 if [[ ! -x "$bin" || "$src" -nt "$bin" ]]; then
@@ -27,9 +28,9 @@ fi
 "$bin" "$@"
 code=$?
 (( code == 64 )) && exit 64  # usage error from a manual run
-# A non-zero exit means macOS changed the private mic-mode functions. Stay down
-# (exit 0, KeepAlive only restarts on failure) and let the heartbeat alert.
+# A non-zero exit means macOS changed the private functions. Stay down (exit 0,
+# KeepAlive only restarts on failure) and let the heartbeat alert.
 if (( code != 0 )); then
-    report_fail "agent exited with code $code; see ~/Library/Logs/mic-voice-isolation.log"
+    report_fail "agent exited with code $code; see ~/Library/Logs/mic-camera-defaults.log"
 fi
 exit 0

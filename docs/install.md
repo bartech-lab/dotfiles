@@ -215,14 +215,14 @@ bash setup.sh
 
 See [ai-caffeine README](../ai-caffeine/README.md) for mechanisms and tuning.
 
-## Mic mode: Voice Isolation (macOS)
+## Mic and camera defaults for every app (macOS)
 
-Installed automatically by `./install.sh` on macOS. A LaunchAgent sets the
-Voice Isolation mic mode for every app the first time it uses the mic, then
-leaves that app alone, so a later choice in the Mic Mode menu sticks. Check the
-mode per app with `~/dotfiles/mic-voice-isolation/mic-voice-isolation --status`.
+Installed automatically by `./install.sh` on macOS. A LaunchAgent gives every
+app Voice Isolation, Center Stage and Portrait, with gesture reactions off.
+It keeps settings you change later in the menu-bar video menu, and puts back
+what macOS resets. Check with `~/dotfiles/mic-camera-defaults/mic-camera-defaults --status`.
 
-See [mic-voice-isolation README](../mic-voice-isolation/README.md) for limits.
+See [mic-camera-defaults README](../mic-camera-defaults/README.md) for limits.
 
 ## Spotify settings
 
