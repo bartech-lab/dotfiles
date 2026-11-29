@@ -2,6 +2,44 @@
 # macOS defaults and system helpers
 [[ "$DOTFILES_OS" != macos ]] && return 0
 
+# Narrow the default Date, Size and Kind list columns in an exported Finder plist.
+# Finder keeps the other columns at fixed widths, so wide ones push a list into a sideways scroll bar.
+# Without saved columns (a fresh Mac), write Finder's full column list; a partial list breaks list view.
+_macos_finder_list_widths() {
+    local plist=$1 view i id visible ascending width
+    local -A widths=(dateModified 120 dateCreated 120 dateAdded 120 dateLastOpened 120 size 65 kind 95)
+    # identifier:visible:ascending:width, in Finder's own order.
+    local -a all=(name:true:true:300 dateModified:true:false:120 dateCreated:false:false:120
+        size:true:false:65 kind:true:true:95 label:false:true:100 version:false:true:75
+        comments:false:true:300 dateLastOpened:false:false:120 shareOwner:false:false:200
+        shareLastEditor:false:false:200)
+    for view in StandardViewSettings FK_StandardViewSettings; do
+        local cols=":${view}:ExtendedListViewSettingsV2:columns"
+        if ! /usr/libexec/PlistBuddy -c "Print ${cols}:0" "$plist" >/dev/null 2>&1; then
+            /usr/libexec/PlistBuddy -c "Delete ${cols}" "$plist" 2>/dev/null
+            /usr/libexec/PlistBuddy -c "Add ${cols} array" "$plist"
+            for i in {1..${#all}}; do
+                IFS=: read -r id visible ascending width <<< "${all[$i]}"
+                /usr/libexec/PlistBuddy -c "Add ${cols}:$((i - 1)) dict" \
+                    -c "Add ${cols}:$((i - 1)):identifier string ${id}" \
+                    -c "Add ${cols}:$((i - 1)):visible bool ${visible}" \
+                    -c "Add ${cols}:$((i - 1)):ascending bool ${ascending}" \
+                    -c "Add ${cols}:$((i - 1)):width integer ${width}" "$plist"
+            done
+        fi
+        for i in {0..40}; do
+            id=$(/usr/libexec/PlistBuddy -c "Print ${cols}:${i}:identifier" "$plist" 2>/dev/null) || break
+            if [[ -n ${widths[$id]} ]]; then
+                /usr/libexec/PlistBuddy -c "Set ${cols}:${i}:width ${widths[$id]}" "$plist"
+            fi
+        done
+        for id in ${(k)widths}; do
+            /usr/libexec/PlistBuddy -c "Set :${view}:ListViewSettings:columns:${id}:width ${widths[$id]}" "$plist" 2>/dev/null
+        done
+    done
+    return 0
+}
+
 # Apply macOS system defaults
 # This function configures various macOS system preferences for a better
 # development experience. Run this after setting up a new Mac or when
@@ -15,6 +53,7 @@
 # - Finder: disable animations, extension change warnings
 # - Finder: no .DS_Store on network/USB volumes
 # - Finder: every icon and list view sorts by kind, so icons reflow to the window width
+# - Finder: narrow Date, Size and Kind list columns, so lists fit windows from 670 pt wide
 # - Screenshots: save to Downloads, disable shadow, PNG format
 # - Keyboard: disable press-and-hold, enable fast key repeat
 # - Keyboard: disable auto-capitalization, smart quotes, auto-correct
@@ -192,11 +231,12 @@ macos-defaults() {
         /usr/libexec/PlistBuddy -c "Delete :${view}:ExtendedListViewSettingsV2:sortColumn" "$finder_plist" 2>/dev/null
         /usr/libexec/PlistBuddy -c "Add :${view}:ExtendedListViewSettingsV2:sortColumn string kind" "$finder_plist"
     done
+    _macos_finder_list_widths "$finder_plist"
     defaults import com.apple.finder "$finder_plist"
     rm -f "$finder_plist"
-    # Folders opened before then keep their own "None" or "Snap to Grid" view; switch those to Kind too.
+    # Folders opened before then keep their own saved view; fix those too.
     # The Finder restart at the end loads the patched views.
-    python3 "$HOME/dotfiles/scripts/finder-sort-folders.py"
+    python3 "$HOME/dotfiles/scripts/finder-fit-folders.py"
 
     # ============================================
     # SCREENSHOT SETTINGS
