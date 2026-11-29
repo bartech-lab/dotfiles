@@ -40,6 +40,26 @@ _macos_finder_list_widths() {
     return 0
 }
 
+# Run one macos-defaults step that needs sudo; remember its label when it fails,
+# for example when there is no terminal to ask for the password.
+_macos_sudo_step() {
+    local label=$1
+    shift
+    sudo "$@" || _macos_sudo_failed+=("$label")
+}
+
+# Print the macos-defaults result line. Fails when a sudo step did not run.
+_macos_defaults_result() {
+    if (( ${#_macos_sudo_failed} == 0 )); then
+        echo "✅ macOS defaults applied successfully!"
+        return 0
+    fi
+    echo "⚠️  macOS defaults applied, except ${#_macos_sudo_failed} setting(s) that need your password:"
+    printf '  • %s\n' "${_macos_sudo_failed[@]}"
+    echo "Run macos-defaults in a terminal window, so it can ask for the password."
+    return 1
+}
+
 # Apply macOS system defaults
 # This function configures various macOS system preferences for a better
 # development experience. Run this after setting up a new Mac or when
@@ -68,27 +88,28 @@ _macos_finder_list_widths() {
 # - Apps: VS Code, Spotify, Docker, Slack defaults
 macos-defaults() {
     echo "Applying macOS system defaults..."
+    typeset -ga _macos_sudo_failed=()
     
     # ============================================
     # SYSTEM SETTINGS (Require sudo)
     # ============================================
     
     # System: disable boot sound
-    sudo nvram SystemAudioVolume=" "
+    _macos_sudo_step "boot sound off" nvram SystemAudioVolume=" "
     
     # System: show IP address, hostname, OS version when clicking clock at login
-    sudo defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName
+    _macos_sudo_step "host name on the login window" defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName
 
     # Security: application firewall on; Apple-signed services (sshd, used for SSH over Tailscale) stay allowed
-    sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on >/dev/null
+    _macos_sudo_step "firewall on" /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on >/dev/null
 
     # Privacy: no Mac analytics to Apple, no crash and usage data to app developers
-    sudo defaults write "/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist" AutoSubmit -bool false
-    sudo defaults write "/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist" ThirdPartyDataSubmit -bool false
+    _macos_sudo_step "Mac analytics to Apple off" defaults write "/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist" AutoSubmit -bool false
+    _macos_sudo_step "crash data to app developers off" defaults write "/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist" ThirdPartyDataSubmit -bool false
 
     # Power: never sleep when idle, on battery or charger (sleep breaks SSH, Tailscale
     # and running jobs); the display still turns off and the screen still locks
-    sudo pmset -a sleep 0
+    _macos_sudo_step "never sleep when idle" pmset -a sleep 0
 
     # ============================================
     # PRIVACY: nothing shared to "help Apple improve"
@@ -466,7 +487,8 @@ macos-defaults() {
     killall Spotlight 2>/dev/null || true
     
     echo ""
-    echo "✅ macOS defaults applied successfully!"
+    local result=0
+    _macos_defaults_result || result=1
     echo ""
     echo "Some changes may require a logout/restart to take full effect."
     echo ""
@@ -487,6 +509,7 @@ macos-defaults() {
     echo "  • No sound on volume change"
     echo "  • Chrome backswipe disabled"
     echo "  • Photos won't auto-open on device connect"
+    return $result
 }
 
 # Debloat macOS by removing unnecessary apps and disabling services

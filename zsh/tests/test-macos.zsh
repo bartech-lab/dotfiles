@@ -32,6 +32,19 @@ done
 export DOTFILES_OS=macos
 source "$REPO_ROOT/zsh/functions/60-macos.zsh"
 
+# A sudo step that fails is named in the result, and the result fails.
+typeset -ga _macos_sudo_failed=()
+_macos_sudo_step "works" true
+out=$(_macos_defaults_result) || fail "result failed although every sudo step worked"
+[[ $out == *"applied successfully"* ]] || fail "no success line: $out"
+print -rl -- '#!/bin/sh' 'exit 1' > "$FAKEBIN/sudo"
+_macos_sudo_step "firewall on" true
+_macos_sudo_step "never sleep when idle" true
+out=$(_macos_defaults_result) && fail "result passed although sudo failed"
+[[ $out == *"2 setting(s)"*"firewall on"*"never sleep when idle"* ]] || fail "failed steps not named: $out"
+[[ $out != *"applied successfully"* ]] || fail "success line shown although sudo failed"
+print -rl -- '#!/bin/sh' 'exec "$@"' > "$FAKEBIN/sudo"
+
 tricky="/Users/x/Bob's \"shots\" \$HOME \`id\`"
 print -rn -- "$tricky" > "$STORE/com.apple.screencapture location"
 print -rn -- "png" > "$STORE/com.apple.screencapture type"
