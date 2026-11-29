@@ -52,8 +52,17 @@ func supported(_ id: String) -> [Int] {
 let stateDir = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent(".local/state/mic-voice-isolation")
 let doneFile = stateDir.appendingPathComponent("done")
-var done = Set(((try? String(contentsOf: doneFile, encoding: .utf8)) ?? "")
-    .split(separator: "\n").map(String.init))
+func readDone() -> Set<String> {
+    Set(((try? String(contentsOf: doneFile, encoding: .utf8)) ?? "")
+        .split(separator: "\n").map(String.init))
+}
+var done = readDone()
+
+// Re-read the list on every sweep, so a line deleted by hand is set again.
+func sweep(_ ids: [String]) {
+    done = readDone()
+    ids.forEach(apply)
+}
 
 func markDone(_ id: String) {
     done.insert(id)
@@ -96,7 +105,13 @@ func runningApps() -> [String] {
     NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
 }
 
-let args = CommandLine.arguments.dropFirst()
+let usage = "usage: mic-voice-isolation-agent [--once | --status]"
+let args = Array(CommandLine.arguments.dropFirst())
+if args == ["--help"] { print(usage); exit(0) }
+if args.count > 1 || !(args.isEmpty || args == ["--once"] || args == ["--status"]) {
+    FileHandle.standardError.write(Data("\(usage)\n".utf8))
+    exit(64)
+}
 if args.first == "--status" {
     for id in Set(installedApps() + runningApps()).sorted() where !supported(id).isEmpty {
         print(id, "mode", getMode(id as NSString), "supported", supported(id),
@@ -105,25 +120,31 @@ if args.first == "--status" {
     exit(0)
 }
 
-(installedApps() + runningApps()).forEach(apply)
+sweep(installedApps() + runningApps())
 if args.first == "--once" { exit(0) }
+
+// A handled app that no longer reads Voice Isolation was changed by hand, or
+// macOS dropped the setting. Log it so a reset by macOS shows up.
+for id in done.sorted() where getMode(id as NSString) != voiceIsolation {
+    log("\(id): handled earlier, now mode \(getMode(id as NSString)) (left as is)")
+}
 
 // An app registers its mic modes the first time it opens voice processing.
 // React at once to the notification, and sweep running apps as a fallback.
 NotificationCenter.default.addObserver(forName: Notification.Name(supportedChanged),
                                        object: nil, queue: .main) { note in
     if let id = note.userInfo?["AVControlCenterModulesNotificationBundleIdentifierKey"] as? String {
-        apply(id)
+        sweep([id])
     }
 }
-Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in runningApps().forEach(apply) }
+Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in sweep(runningApps()) }
 
 let jobStatus = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent(".local/bin/job-status")
 func reportHealthy() {
     let process = Process()
     process.executableURL = jobStatus
-    process.arguments = ["ok", "mic-voice-isolation", "--max-age", "2"]
+    process.arguments = ["ok", "mic-voice-isolation", "--max-age", "26"]
     try? process.run()
 }
 reportHealthy()

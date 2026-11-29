@@ -9,8 +9,8 @@ menu-bar Mic Mode menu sticks.
 - Works only for apps that use Apple's voice processing (FaceTime, Chrome,
   WhatsApp and most call apps). Apps with their own audio pipeline never offer
   mic modes, and macOS refuses to set one for them.
-- An app's first call starts in Standard; the agent switches it within about
-  10 seconds.
+- An app's first call may start in Standard; the agent sets it within about
+  10 seconds of the app registering its mic modes.
 - Uses private AVFCapture functions, so a macOS update can break it. The agent
   then stops and `job-status` reports `mic-voice-isolation` as failed.
 

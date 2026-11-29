@@ -11,7 +11,7 @@ bin="$HOME/.local/libexec/mic-voice-isolation-agent"
 status="$HOME/.local/bin/job-status"
 
 report_fail() {
-    [[ -x "$status" ]] && "$status" fail mic-voice-isolation "$1" --max-age 2
+    [[ -x "$status" ]] && "$status" fail mic-voice-isolation "$1" --max-age 26
     echo "mic-voice-isolation: $1" >&2
 }
 
@@ -26,6 +26,7 @@ fi
 
 "$bin" "$@"
 code=$?
+(( code == 64 )) && exit 64  # usage error from a manual run
 # A non-zero exit means macOS changed the private mic-mode functions. Stay down
 # (exit 0, KeepAlive only restarts on failure) and let the heartbeat alert.
 if (( code != 0 )); then
