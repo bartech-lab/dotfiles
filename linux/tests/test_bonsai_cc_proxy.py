@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import socketserver
 import subprocess
 import tempfile
 import threading
@@ -89,6 +90,11 @@ class Upstream(ThreadingHTTPServer):
         self.hook = None
         self.thread = threading.Thread(target=self.serve_forever, daemon=True)
         self.thread.start()
+
+    def server_bind(self):
+        # Skip HTTPServer's reverse DNS lookup: a slow resolver adds its delay to every test.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     @property
     def url(self):
