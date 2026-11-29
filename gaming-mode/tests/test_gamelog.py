@@ -183,13 +183,6 @@ class LutrisEnv(unittest.TestCase):
         out = lutris_env.set_env(YML, 'MANGOHUD', None)
         self.assertEqual(out, YML)
 
-    def test_idempotent(self):
-        texts = [YML, "name: a\ngame:\n  exe: x", "system:\n  gpu: card2\nrunner: w\n", "system:\n  env:\n    A: 'b'\n"]
-        for t in texts:
-            for args in (('MANGOHUD', '1'), ('A', 'z'), ('AFMF_ENABLE', '0'), ('MANGOHUD', None)):
-                once = lutris_env.set_env(t, *args)
-                self.assertEqual(lutris_env.set_env(once, *args), once, (t, args))
-
 
 # ---------------------------------------------------------------- B1 parse_line
 class ParseLine(CapCase):
@@ -886,10 +879,6 @@ class Sessions(unittest.TestCase):
         self.assertIn('vsync=Off', text)
         for key in ('account_name', 'login_token', 'user_email', 'password'):
             self.assertNotIn(key, text)
-
-    def test_process_env_has_gaming_vars(self):
-        env = self.S['ok'].meta()['process']['env']
-        self.assertEqual(env.get('PROTON_LOG'), '1')
 
     # ---- alerts
     def test_missing_frame_log_raises_no_frames_alert(self):

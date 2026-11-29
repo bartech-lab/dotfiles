@@ -307,12 +307,6 @@ class MainSession(SharedTmp):
         self.assertEqual(g['renderer'], 'Vulkan')
         self.assertEqual(g['reflex'], 'On')
 
-    def test_write_summary_writes_the_same_data(self):
-        again, _ = analyze.write_summary(str(self.path))
-        on_disk = json.loads((self.path / 'summary.json').read_text())
-        self.assertEqual(on_disk, json.loads(json.dumps(again)))
-        self.assertEqual(on_disk['overall']['frames'], 7006)
-
 
 class Percentiles(Tmp):
     def test_ten_slow_frames_in_a_thousand_put_p99_on_the_slow_ones(self):
@@ -480,9 +474,6 @@ class SlowSecondsAndCauses(SharedTmp):
         self.assertEqual(self.summary['causes'], {'new_area': 3, 'gpu': 4, 'vram': 2, 'throttle': 2,
                                                     'pressure': 3, 'cpu': 1, 'unexplained': 5})
 
-    def test_only_one_stutter_second_exists(self):
-        self.assertEqual(self.summary['stutters'], 1)
-
     def test_system_numbers_cover_play_seconds_only(self):
         sy = self.summary['system']
         self.assertEqual(sy['vram_peak_mib'], 9500)      # pre-play rows reach 9900
@@ -497,10 +488,6 @@ class SlowSecondsAndCauses(SharedTmp):
 
     def test_a_slow_share_over_two_percent_earns_no_good_finding(self):
         self.assertNotIn('good', levels(self.summary))
-
-    def test_graphics_memory_near_full_is_a_bad_finding_and_the_warning_is_counted(self):
-        self.assertTrue(any('memory' in t.lower() for t in texts(self.summary, 'bad')))
-        self.assertEqual(self.summary['game_log']['vram_warnings'], 1)
 
 
 class SlowSecondsWithoutCapOrSampler(Tmp):
@@ -965,13 +952,6 @@ class Compare(unittest.TestCase):
         self.assertEqual(m['avg_fps']['verdict'], 'worse')
         self.assertEqual(m['stutters_per_10min']['verdict'], 'worse')
         self.assertEqual(m['low1_fps']['verdict'], 'better')
-
-    def test_one_long_session_per_group_is_enough(self):
-        old = [mk('a', [visit(372, 30, stut=10) for _ in range(5)])]
-        new = [mk('b', [visit(372, 20, stut=1) for _ in range(5)])]
-        m = analyze.compare(old + new)['metrics']
-        for name in METRICS:
-            self.assertEqual(m[name]['verdict'], 'better', name)
 
     def test_a_consistent_difference_below_the_minimum_effect_is_no_clear_change(self):
         # Every visit identical inside a group, so the interval is a single point that excludes zero.

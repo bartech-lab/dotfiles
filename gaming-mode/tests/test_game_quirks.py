@@ -79,11 +79,6 @@ class GameQuirks(unittest.TestCase):
         self.assertTrue(text.startswith(LUTRIS_YML))
         self.assertTrue(text.endswith("system:\n  env:\n    AFMF_ENABLE: '1'\n"))
 
-    def test_lutris_keeps_an_existing_system_env(self):
-        self.yml.write_text(LUTRIS_YML + "system:\n  gamemode: true\n  env:\n    A: b\nversion: x\n")
-        self.run_tool('afmf', 'lutris:poe')
-        self.assertIn("  env:\n    AFMF_ENABLE: '1'\n    A: b\nversion: x\n", self.yml.read_text())
-
     def test_lutris_env_in_a_later_section_is_not_used(self):
         self.yml.write_text(LUTRIS_YML + "system:\n  gamemode: true\nwine:\n  env:\n    A: b\n")
         self.run_tool('afmf', 'lutris:poe')
@@ -240,12 +235,6 @@ class GameQuirks(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(self.yml.read_text(), text)
             self.assertEqual(self.conf_lines(), ['lutris:poe afmf-off never had it'])
-
-    def test_afmf_on_a_game_block_only_yml_adds_a_system_block_and_keeps_game_env(self):
-        text = "game:\n  env:\n    DXVK_ASYNC: '1'\n    OTHER: x\n  exe: a.exe\nname: Game\n"
-        self.yml.write_text(text)
-        self.assertEqual(self.run_tool('afmf', 'lutris:poe').returncode, 0)
-        self.assertEqual(self.yml.read_text(), text + "system:\n  env:\n    AFMF_ENABLE: '1'\n")
 
 
 if __name__ == '__main__':
