@@ -278,9 +278,10 @@ com.bartech.logbook-sync
 com.bartech.chrome-share-extensions
 com.bartech.mic-camera-defaults
 com.bartech.safari-webdriver
+com.bartech.diag-report-cleanup
 HEARTBEATCONF
     else
-        for label in com.bartech.chrome-share-extensions com.bartech.mic-camera-defaults com.bartech.safari-webdriver; do
+        for label in com.bartech.chrome-share-extensions com.bartech.mic-camera-defaults com.bartech.safari-webdriver com.bartech.diag-report-cleanup; do
             grep -qx "$label" ~/.config/launchd-heartbeat/monitored-labels.conf \
                 || echo "$label" >> ~/.config/launchd-heartbeat/monitored-labels.conf
         done
@@ -294,6 +295,8 @@ ensure_launchagent_plist "com.user.gitautopull" "$HOME/.config/git-auto-pull/git
 ensure_launchagent_plist "com.user.launchdheartbeat" "$HOME/.config/launchd-heartbeat/launchd-heartbeat" 3600
 # Share hand-installed Chrome extensions with every Chrome profile (scripts/browser-prefs.py --share-installed)
 ensure_launchagent_plist "com.bartech.chrome-share-extensions" "$DOTFILES_DIR/scripts/chrome-share-extensions" 3600
+# Delete the resource and stall reports macOS uploads to Apple even with analytics off (scripts/diag-report-cleanup)
+ensure_launchagent_plist "com.bartech.diag-report-cleanup" "$DOTFILES_DIR/scripts/diag-report-cleanup" 300
 
 # Default mic mode and camera effects for every app (macOS only; see mic-camera-defaults/README.md)
 if [[ "$DOTFILES_OS" == macos ]]; then

@@ -225,6 +225,17 @@ what macOS resets. Check with `~/dotfiles/mic-camera-defaults/mic-camera-default
 
 See [mic-camera-defaults README](../mic-camera-defaults/README.md) for limits.
 
+## Apple diagnostics uploads (macOS)
+
+macOS uploads its resource reports (`*.diag`) and shutdown-stall reports to
+Apple once a day, even with "Share Mac Analytics" off. Two layers stop this:
+
+- `./install.sh` installs the LaunchAgent `com.bartech.diag-report-cleanup`. Every
+  5 minutes it deletes every report in `/Library/Logs/DiagnosticReports` except
+  crash reports (`*.ips`), which the analytics switch does hold back.
+- `macos-defaults` blocks `radarsubmissions.apple.com` in `/etc/hosts`. This also
+  blocks Feedback Assistant uploads.
+
 ## Spotify settings
 
 `install.sh` writes `config/spotify/user-prefs` (very high quality, no normalization, no automix) into each

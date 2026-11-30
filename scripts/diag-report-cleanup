@@ -1,0 +1,14 @@
+#!/bin/bash
+# LaunchAgent com.bartech.diag-report-cleanup (every 5 minutes, macOS): deletes the
+# system resource and stall reports in /Library/Logs/DiagnosticReports. The daily
+# SubmitDiagInfo run uploads them to Apple even with Mac analytics off. Crash
+# reports (*.ips) stay: the analytics switch does stop those.
+set -u
+export PATH="/usr/bin:/bin"
+reports=/Library/Logs/DiagnosticReports
+if find "$reports" "$reports/Retired" -maxdepth 1 -type f ! -name '*.ips' -delete; then
+    "$HOME/.local/bin/job-status" ok diag-report-cleanup --max-age 1
+else
+    "$HOME/.local/bin/job-status" fail diag-report-cleanup "could not delete reports in $reports" --max-age 1
+    exit 1
+fi

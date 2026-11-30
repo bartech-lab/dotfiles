@@ -79,7 +79,8 @@ _macos_defaults_result() {
 # - Keyboard: disable auto-capitalization, smart quotes, auto-correct
 # - Keyboard: the fn (globe) key does nothing (no emoji picker)
 # - Spotlight: results from apps and System Settings only
-# - Privacy: no analytics, improvement data sharing or personalised ads
+# - Privacy: no analytics, improvement data sharing or personalised ads; Apple's
+#   diagnostics upload host is blocked in /etc/hosts
 # - UI: faster window resize, expanded save panels, always show scrollbars
 # - Security: application firewall on, disable quarantine dialog, login window info
 # - System: disable boot sound, Photos auto-open
@@ -108,6 +109,8 @@ macos-defaults() {
     # Privacy: no Mac analytics to Apple, no crash and usage data to app developers
     _macos_sudo_step "Mac analytics to Apple off" defaults write "/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist" AutoSubmit -bool false
     _macos_sudo_step "crash data to app developers off" defaults write "/Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist" ThirdPartyDataSubmit -bool false
+    # Privacy: block the daily upload of resource and stall reports, which ignores AutoSubmit
+    _macos_sudo_step "Apple diagnostics uploads blocked" sh -c 'grep -q "radarsubmissions.apple.com" /etc/hosts || printf "0.0.0.0 radarsubmissions.apple.com\n:: radarsubmissions.apple.com\n" >> /etc/hosts; dscacheutil -flushcache; killall -HUP mDNSResponder'
 
     # Power: never sleep when idle, on battery or charger (sleep breaks SSH, Tailscale
     # and running jobs); the display still turns off and the screen still locks
