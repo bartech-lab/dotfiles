@@ -158,16 +158,6 @@ defaults read NSGlobalDomain com.apple.mouse.tapBehavior 2>/dev/null && echo "de
 cat >> macos-defaults.sh << 'SCRIPT_EOF'
 
 # ============================================
-# SECURITY SETTINGS
-# ============================================
-
-SCRIPT_EOF
-
-# Export Security settings
-
-cat >> macos-defaults.sh << 'SCRIPT_EOF'
-
-# ============================================
 # TRACKPAD SETTINGS
 # ============================================
 
