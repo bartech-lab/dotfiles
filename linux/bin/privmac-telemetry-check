@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Daily (privmac-telemetry-check.timer): did privmac upload diagnostics to Apple in the
+# last 26 h, and is its advertising identifier off? Notifies only when something is wrong;
+# job-status records each run.
+# Reads the system log, not DiagnosticMessagesHistory.plist: that file is root-only, and its
+# LastFullSubmissionCalled date moves every day even with sharing off.
+set -u
+notify() { "${OPS:-$HOME/.local/bin/ops}" notify "$1" "$2"; }
+fail() {
+  notify "privmac telemetry check failed" "$1"
+  "$HOME/.local/bin/job-status" fail privmac-telemetry-check "$1" --max-age 26
+  exit 1
+}
+
+out="$(timeout 600 ssh -o ConnectTimeout=20 mac '
+  a=$(defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null) || a=unreadable
+  echo "adid=$a"
+  /usr/bin/log show --last 26h --style compact \
+    --predicate "process == \"SubmitDiagInfo\" AND (eventMessage CONTAINS \"optIn:\" OR eventMessage CONTAINS \"job(s)\" OR eventMessage CONTAINS \"sent request\")" 2>/dev/null \
+    | grep -E "optIn:|job\(s\)|sent request"
+')" || fail "SSH or log read on privmac failed"
+
+adid="$(sed -n 's/^adid=//p' <<<"$out")"
+optin="$(grep -o -E "optIn: [A-Z]+" <<<"$out" | tail -1 | cut -d' ' -f2)"
+jobs="$(grep -o -E "after [0-9]+ job" <<<"$out" | tail -1 | cut -d' ' -f2)"
+when="$(grep -E "job\(s\)" <<<"$out" | tail -1 | cut -c1-16)"
+# The opt-in line covers only the main flow; resource and stall reports go up in a
+# separate request with a body, so count uploaded bytes too.
+sent="$(grep -o -E "body S [0-9]+" <<<"$out" | awk '{s+=$3} END {print s+0}')"
+
+problems=()
+case "$adid" in
+  0) ;;
+  unreadable) problems+=("ad identifier could not be read") ;;
+  *) problems+=("ad identifier SWITCHED BACK ON ($adid)") ;;
+esac
+if [ -z "$optin" ] || [ -z "$jobs" ]; then
+  : # no daily run in the window: the upload is blocked or did not happen
+elif [ "$optin" != OUT ] || [ "$jobs" != 0 ]; then
+  problems+=("diagnostics SENT REPORTS: optIn $optin, $jobs job(s) ($when)")
+elif [ "$sent" != 0 ]; then
+  problems+=("diagnostics UPLOADED $sent bytes despite opt-out ($when)")
+fi
+
+if [ ${#problems[@]} -gt 0 ]; then
+  msg="$(printf '%s; ' "${problems[@]}")"
+  fail "${msg%; }"
+fi
+"$HOME/.local/bin/job-status" ok privmac-telemetry-check --max-age 26

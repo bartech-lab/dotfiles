@@ -1,0 +1,12 @@
+#!/bin/bash
+# LaunchAgent com.bartech.ad-identifier-off (every 5 minutes, macOS): turns the
+# advertising identifier off again. adprivacyd's daily account sync switches it back on.
+set -u
+export PATH="/usr/bin:/bin"
+if [ "$(defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null)" = 0 ] \
+    || defaults write com.apple.AdLib allowIdentifierForAdvertising -bool false; then
+    "$HOME/.local/bin/job-status" ok ad-identifier-off --max-age 1
+else
+    "$HOME/.local/bin/job-status" fail ad-identifier-off "could not write com.apple.AdLib" --max-age 1
+    exit 1
+fi

@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the privmac telemetry check daily, after its 14:20 diagnostics run
+
+[Timer]
+OnCalendar=*-*-* 15:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

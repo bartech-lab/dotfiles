@@ -1,0 +1,6 @@
+[Unit]
+Description=Check that privmac sent no diagnostics to Apple and keeps its ad identifier off
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/privmac-telemetry-check

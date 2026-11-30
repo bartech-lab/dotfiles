@@ -236,6 +236,11 @@ Apple once a day, even with "Share Mac Analytics" off. Two layers stop this:
 - `macos-defaults` blocks `radarsubmissions.apple.com` in `/etc/hosts`. This also
   blocks Feedback Assistant uploads.
 
+The LaunchAgent `com.bartech.ad-identifier-off` turns the advertising identifier
+off again every 5 minutes, because the daily Apple account sync turns it back on.
+On Linux, `privmac-telemetry-check.timer` checks privmac daily at 15:30 and
+notifies only when an upload went through or the identifier is on.
+
 ## Spotify settings
 
 `install.sh` writes `config/spotify/user-prefs` (very high quality, no normalization, no automix) into each
