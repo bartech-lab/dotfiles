@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Daily (privmac-telemetry-check.timer): did privmac upload diagnostics to Apple in the
-# last 26 h, and is its advertising identifier off? Notifies only when something is wrong;
+# Daily at 15:30 (privmac-telemetry-check.timer): did privmac upload diagnostics to Apple in
+# the last 25 h (one 14:20 run), and is its advertising identifier off? Notifies only when something is wrong;
 # job-status records each run.
 # Reads the system log, not DiagnosticMessagesHistory.plist: that file is root-only, and its
 # LastFullSubmissionCalled date moves every day even with sharing off.
@@ -15,7 +15,7 @@ fail() {
 out="$(timeout 600 ssh -o ConnectTimeout=20 mac '
   a=$(defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null) || a=unreadable
   echo "adid=$a"
-  /usr/bin/log show --last 26h --style compact \
+  /usr/bin/log show --last 25h --style compact \
     --predicate "process == \"SubmitDiagInfo\" AND (eventMessage CONTAINS \"optIn:\" OR eventMessage CONTAINS \"job(s)\" OR eventMessage CONTAINS \"sent request\")" 2>/dev/null \
     | grep -E "optIn:|job\(s\)|sent request"
 ')" || fail "SSH or log read on privmac failed"
