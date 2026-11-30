@@ -119,14 +119,14 @@ echo "Checking OpenAsar nightly release date..."
 NIGHTLY_DATE="$(curl -sf "$GITHUB_API" | jq -r '.assets[0].updated_at // .published_at // empty' 2>/dev/null)" || true
 
 if [ -n "$NIGHTLY_DATE" ]; then
-  NIGHTLY_EPOCH="$($DATE_PARSE "$NIGHTLY_DATE" "+%s" 2>/dev/null)" || true
-  DISCORD_MTIME="$($STAT_MTIME "$DISCORD_APP" 2>/dev/null)" || true
+  NIGHTLY_EPOCH="$(${=DATE_PARSE} "$NIGHTLY_DATE" "+%s" 2>/dev/null)" || true
+  DISCORD_MTIME="$(${=STAT_MTIME} "$DISCORD_APP" 2>/dev/null)" || true
 
   if [ -n "$NIGHTLY_EPOCH" ] && [ -n "$DISCORD_MTIME" ] && [ "$DISCORD_MTIME" -gt "$NIGHTLY_EPOCH" ]; then
     echo ""
     echo "  WARNING: Discord appears newer than the OpenAsar nightly build."
-    echo "  Discord bundle modified: $($DATE_READABLE "$DISCORD_MTIME" '+%Y-%m-%d %H:%M:%S')"
-    echo "  OpenAsar nightly:       $($DATE_READABLE "$NIGHTLY_EPOCH" '+%Y-%m-%d %H:%M:%S')"
+    echo "  Discord bundle modified: $(${=DATE_READABLE} "$DISCORD_MTIME" '+%Y-%m-%d %H:%M:%S')"
+    echo "  OpenAsar nightly:       $(${=DATE_READABLE} "$NIGHTLY_EPOCH" '+%Y-%m-%d %H:%M:%S')"
     echo ""
     if [ "$FORCE" = false ]; then
       if [ "$YES" = false ]; then
@@ -138,7 +138,7 @@ if [ -n "$NIGHTLY_DATE" ]; then
       echo "  --force: applying despite version mismatch."
     fi
   else
-    echo "  OpenAsar nightly: $($DATE_READABLE "$NIGHTLY_EPOCH" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$NIGHTLY_DATE")"
+    echo "  OpenAsar nightly: $(${=DATE_READABLE} "$NIGHTLY_EPOCH" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$NIGHTLY_DATE")"
   fi
 else
   echo "  Could not determine nightly release date (GitHub API issue?)."
@@ -155,7 +155,7 @@ echo ""
 echo "Downloading OpenAsar nightly..."
 curl -fL "$OPENASAR_URL" -o "$OPENASAR_FILE" || fatal "Failed to download OpenAsar nightly."
 
-DOWNLOADSIZE=$($STAT_SIZE "$OPENASAR_FILE" 2>/dev/null || echo 0)
+DOWNLOADSIZE=$(${=STAT_SIZE} "$OPENASAR_FILE" 2>/dev/null || echo 0)
 if [ "$DOWNLOADSIZE" -lt 10000 ]; then
   fatal "Downloaded file is too small ($DOWNLOADSIZE bytes). Corrupt download?"
 fi
