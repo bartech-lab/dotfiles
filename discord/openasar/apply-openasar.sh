@@ -20,8 +20,8 @@ if [[ "$OS" == macos ]]; then
   DISCORD_BIN="$DISCORD_APP/Contents/MacOS/Discord"
   STAT_SIZE="stat -f%z"
   STAT_MTIME="stat -f %m"
-  DATE_PARSE="date -jf %Y-%m-%dT%H:%M:%SZ"
-  DATE_READABLE="date -r"
+  DATE_PARSE="date -u -jf %Y-%m-%dT%H:%M:%SZ"
+  readable_date() { date -r "$1" "+%Y-%m-%d %H:%M:%S"; }
   PGREP_PATTERN="Discord.app/Contents/MacOS/Discord"
 else
   for d in "/opt/discord" "/usr/lib/discord" "$HOME/.local/share/discord"; do
@@ -41,7 +41,7 @@ else
   STAT_SIZE="stat -c%s"
   STAT_MTIME="stat -c %Y"
   DATE_PARSE="date -d"
-  DATE_READABLE="date -d @"
+  readable_date() { date -d "@$1" "+%Y-%m-%d %H:%M:%S"; }
   PGREP_PATTERN="/Discord( |$)"
 fi
 
@@ -125,8 +125,8 @@ if [ -n "$NIGHTLY_DATE" ]; then
   if [ -n "$NIGHTLY_EPOCH" ] && [ -n "$DISCORD_MTIME" ] && [ "$DISCORD_MTIME" -gt "$NIGHTLY_EPOCH" ]; then
     echo ""
     echo "  WARNING: Discord appears newer than the OpenAsar nightly build."
-    echo "  Discord bundle modified: $(${=DATE_READABLE} "$DISCORD_MTIME" '+%Y-%m-%d %H:%M:%S')"
-    echo "  OpenAsar nightly:       $(${=DATE_READABLE} "$NIGHTLY_EPOCH" '+%Y-%m-%d %H:%M:%S')"
+    echo "  Discord bundle modified: $(readable_date "$DISCORD_MTIME")"
+    echo "  OpenAsar nightly:       $(readable_date "$NIGHTLY_EPOCH")"
     echo ""
     if [ "$FORCE" = false ]; then
       if [ "$YES" = false ]; then
@@ -138,7 +138,7 @@ if [ -n "$NIGHTLY_DATE" ]; then
       echo "  --force: applying despite version mismatch."
     fi
   else
-    echo "  OpenAsar nightly: $(${=DATE_READABLE} "$NIGHTLY_EPOCH" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$NIGHTLY_DATE")"
+    echo "  OpenAsar nightly: $(readable_date "$NIGHTLY_EPOCH" 2>/dev/null || echo "$NIGHTLY_DATE")"
   fi
 else
   echo "  Could not determine nightly release date (GitHub API issue?)."
