@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>UserColumnsPerTab v6.0</key>
+	<dict>
+		<key>0</key>
+		<array>
+			<string>Command</string>
+			<string>CPUUsage</string>
+			<string>GPUUsage</string>
+			<string>Architecture</string>
+		</array>
+		<key>1</key>
+		<array>
+			<string>Command</string>
+			<string>anonymousMemory</string>
+		</array>
+		<key>2</key>
+		<array>
+			<string>Command</string>
+			<string>PowerScore</string>
+			<string>12HRPower</string>
+			<string>AppSleep</string>
+			<string>powerAssertion</string>
+		</array>
+		<key>3</key>
+		<array>
+			<string>Command</string>
+			<string>bytesWritten</string>
+			<string>bytesRead</string>
+			<string>PID</string>
+			<string>UID</string>
+		</array>
+		<key>4</key>
+		<array>
+			<string>Command</string>
+			<string>txBytes</string>
+			<string>rxBytes</string>
+			<string>txPackets</string>
+			<string>rxPackets</string>
+			<string>PID</string>
+			<string>UID</string>
+		</array>
+		<key>5</key>
+		<array>
+			<string>Name</string>
+			<string>LastHour</string>
+			<string>LastDay</string>
+			<string>LastWeek</string>
+			<string>LastMonth</string>
+		</array>
+		<key>6</key>
+		<array>
+			<string>Command</string>
+			<string>GPUUsage</string>
+			<string>GPUTime</string>
+			<string>PID</string>
+			<string>UID</string>
+		</array>
+	</dict>
+</dict>
+</plist>
