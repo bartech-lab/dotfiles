@@ -59,3 +59,4 @@ kglobalshortcutsrc	services>org.kde.spectacle.desktop	RecordRegion	Ctrl+%
 kglobalshortcutsrc	services>org.kde.spectacle.desktop	RectangularRegionScreenShot	Ctrl+$
 dolphinrc	Shortcuts	open_terminal	none
 dolphinrc	Shortcuts	open_terminal_here	none
+ZapZap/ZapZap.conf	notification	sound	false
