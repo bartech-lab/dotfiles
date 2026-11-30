@@ -74,7 +74,7 @@ If the new Discord version broke OpenAsar nightly, the smoke test catches it and
 
 ## Theme
 
-The CSS applies a compact layout and hides annoying elements (nitro shop, gift/sticker/gif buttons, activity panel, profile effects). Edit `aggressive-minimal.css` to tweak.
+The CSS applies a compact layout and hides noise: gift, GIF, sticker and Apps buttons, the activity panel, profile effects, Discover and Quests. Edit `aggressive-minimal.css` to tweak.
 
 On Linux the scripts look for Discord in `/opt/discord`, `/usr/lib/discord`, `~/.local/share/discord`, then the newest `~/.config/discord/app-*` directory, where the Arch `discord` launcher installs it. Discord replaces that directory on each update, which removes OpenAsar.
 

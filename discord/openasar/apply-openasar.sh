@@ -209,8 +209,11 @@ settings['openasar'] = {
     'autoupdate': False,
     'quickstart': True,
     'noTyping': True,
+    'channelStatus': False,
+    'multiInstance': False,
     'css': combined_css.strip()
 }
+settings['DANGEROUS_ENABLE_DEVTOOLS_ONLY_ENABLE_IF_YOU_KNOW_WHAT_YOURE_DOING'] = True
 
 settings_path.write_text(json.dumps(settings, indent=2) + '\n')
 print('  Done.')
