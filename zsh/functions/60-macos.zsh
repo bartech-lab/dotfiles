@@ -86,6 +86,7 @@ _macos_defaults_result() {
 # - Power: never sleep when idle; the screen still dims, turns off and locks
 # - Sound: no interface sound effects, no sound on volume change, alert volume 0%,
 #   background sounds volume 0
+# - Network: Wi-Fi DNS is Cloudflare (1.1.1.1), on every Wi-Fi network
 # - Apps: VS Code, Spotify, Docker, Slack defaults
 macos-defaults() {
     echo "Applying macOS system defaults..."
@@ -143,6 +144,9 @@ macos-defaults() {
 
     # Accessibility > Audio: background sounds volume 0
     defaults write com.apple.ComfortSounds relativeVolume -float 0
+
+    # Network: Cloudflare DNS for the Wi-Fi service, which covers every Wi-Fi network
+    networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001
     
     # ============================================
     # DOCK SETTINGS
@@ -512,6 +516,7 @@ macos-defaults() {
     echo "  • Interface sound effects off"
     echo "  • No sound on volume change"
     echo "  • Alert volume 0%, background sounds volume 0"
+    echo "  • Wi-Fi DNS: Cloudflare (1.1.1.1)"
     echo "  • Chrome backswipe disabled"
     echo "  • Photos won't auto-open on device connect"
     return $result

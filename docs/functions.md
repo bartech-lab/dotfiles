@@ -282,6 +282,9 @@ macos-disable-notification-sounds [--dry-run] [--verbose] [--exclude "App Name"]
 - Show IP/hostname/OS version in login window (click clock)
 - Never sleep when idle, on battery or charger (sudo); the screen still turns off and locks. Closing the lid still sleeps
 
+#### Network
+- Wi-Fi DNS: Cloudflare (1.1.1.1, 1.0.0.1 and their IPv6 addresses), for every Wi-Fi network
+
 #### Privacy
 - No Mac analytics to Apple, no crash and usage data to app developers (sudo)
 - Improve Siri & Dictation, Help Apple Improve Search and Improve Assistive Voice Features off
