@@ -396,9 +396,6 @@ macos-defaults() {
     defaults write com.apple.WindowManager StandardHideWidgets -bool true
     defaults write com.apple.WindowManager StageManagerHideWidgets -bool true
     
-    # UI: disable the "Are you sure you want to open this application?" dialog
-    defaults write com.apple.LaunchServices LSQuarantine -bool false
-    
     # ============================================
     # TRACKPAD SETTINGS
     # ============================================
@@ -1030,12 +1027,6 @@ macos-defaults-export() {
     defaults read NSGlobalDomain AppleShowScrollBars >/dev/null 2>&1 && echo "defaults write NSGlobalDomain AppleShowScrollBars -string ${(qq)"$(defaults read NSGlobalDomain AppleShowScrollBars)"}"
     defaults read NSGlobalDomain NSUseAnimatedFocusRing >/dev/null 2>&1 && echo "defaults write NSGlobalDomain NSUseAnimatedFocusRing -bool $(defaults read NSGlobalDomain NSUseAnimatedFocusRing)"
     defaults read NSGlobalDomain com.apple.mouse.tapBehavior >/dev/null 2>&1 && echo "defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int $(defaults read NSGlobalDomain com.apple.mouse.tapBehavior)"
-    
-    echo ""
-    
-    # LaunchServices
-    echo "# Security settings"
-    defaults read com.apple.LaunchServices LSQuarantine >/dev/null 2>&1 && echo "defaults write com.apple.LaunchServices LSQuarantine -bool $(defaults read com.apple.LaunchServices LSQuarantine)"
     
     echo ""
     

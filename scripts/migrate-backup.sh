@@ -164,8 +164,6 @@ cat >> macos-defaults.sh << 'SCRIPT_EOF'
 SCRIPT_EOF
 
 # Export Security settings
-echo "# Security: disable quarantine dialog for downloaded apps" >> macos-defaults.sh
-defaults read com.apple.LaunchServices LSQuarantine 2>/dev/null && echo "defaults write com.apple.LaunchServices LSQuarantine -bool $(defaults read com.apple.LaunchServices LSQuarantine)" >> macos-defaults.sh || echo "defaults write com.apple.LaunchServices LSQuarantine -bool false" >> macos-defaults.sh
 
 cat >> macos-defaults.sh << 'SCRIPT_EOF'
 
