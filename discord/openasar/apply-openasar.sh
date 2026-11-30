@@ -214,6 +214,9 @@ settings['openasar'] = {
     'css': combined_css.strip()
 }
 settings['DANGEROUS_ENABLE_DEVTOOLS_ONLY_ENABLE_IF_YOU_KNOW_WHAT_YOURE_DOING'] = True
+# Mac Discord ships the new updater, but OpenAsar uses it on macOS only when asked.
+if sys.platform == 'darwin':
+    settings['USE_NEW_UPDATER'] = True
 
 settings_path.write_text(json.dumps(settings, indent=2) + '\n')
 print('  Done.')
