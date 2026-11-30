@@ -35,6 +35,7 @@ The installer will:
 - On macOS: Write the tracked app settings from `config/macos-apps` (a sandboxed app, such as LocalSend, only after its first start)
 - On macOS: Open text and code files in CotEditor (`config/utiluti/types.plist`). macOS asks once to confirm plain text and property lists
 - On macOS: Run `macos-defaults` (asks for the sudo password), `macos-dock`, `macos-sidebar`, `macos-login-items` and `macos-debloat --yes`, which deletes GarageBand, iMovie, Keynote, Pages and Numbers
+- On macOS: Run `macos-disable-notification-sounds`, which turns off the notification sound for every app in System Settings. The terminal needs Accessibility access first; without it the installer prints the command to rerun
 - On Linux: Install yay AUR helper, install packages via `pacman` and `yay`
 - Enable daily Homebrew autoupdate for formulae (macOS) or systemd timers (Linux)
 - Link dotfiles functions loader
