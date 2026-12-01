@@ -32,3 +32,11 @@
   autocorrect = prompt
 [column]
   ui = auto
+[user]
+  name = Bartosz Kowalski
+  email = 38248837+bartech-lab@users.noreply.github.com
+# Repos under ~/Projects/work/ use the work GitHub account: identity, SSH key
+# and https-to-ssh rewrite live in the untracked ~/.gitconfig-work. Keep this
+# last so it overrides the personal identity above.
+[includeIf "gitdir:~/Projects/work/"]
+  path = ~/.gitconfig-work
