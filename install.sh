@@ -112,8 +112,11 @@ ensure_launchagent_plist() {
 </dict>
 </plist>
 PLIST
-            launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null || true
-            echo "✓ Created and loaded $label"
+            if launchctl bootstrap "gui/$(id -u)" "$plist"; then
+                echo "✓ Created and loaded $label"
+            else
+                echo "⚠️  Created $label but did not load it; rerun: launchctl bootstrap gui/$(id -u) $plist" >&2
+            fi
         fi
     fi
 }
