@@ -81,6 +81,7 @@ _macos_defaults_result() {
 # - Spotlight: results from apps and System Settings only
 # - Privacy: no analytics, improvement data sharing or personalised ads; Apple's
 #   diagnostics upload host is blocked in /etc/hosts
+# - AutoFill: no "Fill code" pop-up for Mail and Messages codes in ordinary text fields
 # - UI: faster window resize, expanded save panels, always show scrollbars
 # - Security: application firewall on, disable quarantine dialog, login window info
 # - System: disable boot sound, Photos auto-open
@@ -135,6 +136,9 @@ macos-defaults() {
 
     # Look Up: no suggestions fetched from Apple
     defaults write com.apple.lookup.shared LookupSuggestionsDisabled -bool true
+
+    # AutoFill: no "Fill code" pop-up for Mail and Messages codes in ordinary text fields
+    defaults write NSGlobalDomain NSAutoFillHeuristicsEnabled -bool false
 
     # Sound: turn off "Play user interface sound effects" (Trash, screenshot, etc.)
     defaults write NSGlobalDomain com.apple.sound.uiaudio.enabled -int 0

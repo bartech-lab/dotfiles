@@ -290,6 +290,7 @@ macos-disable-notification-sounds [--dry-run] [--verbose] [--exclude "App Name"]
 - Improve Siri & Dictation, Help Apple Improve Search and Improve Assistive Voice Features off
 - No personalised ads, no advertising identifier
 - No Look Up suggestions from Apple
+- No "Fill code" pop-up for Mail and Messages codes in ordinary text fields
 
 #### Hot Corners
 - All corners disabled (no accidental triggers)
