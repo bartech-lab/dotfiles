@@ -94,8 +94,8 @@ macOS and Linux. WezTerm starts in its local unix multiplexer domain, so tabs
 remain available when the GUI disconnects.
 
 Run `wezterm` to open the persistent local terminal. Use the normal `claude`
-or `codex` command inside a tab. Use `wezterm connect SSHMUX:mac` or
-`wezterm connect SSHMUX:linux` to attach to the other machine through the
+or `codex` command inside a tab. Use `wezterm connect mac` (from archpc) or
+`wezterm connect archpc` (from the Mac) to attach to the other machine through the
 existing SSH configuration.
 
 On Linux, use `Ctrl+Shift+T` for a new tab and `Ctrl+Shift+W` to close it.

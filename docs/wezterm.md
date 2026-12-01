@@ -10,7 +10,7 @@ Run the command on the machine you are using:
 
 | Connection | Command |
 | --- | --- |
-| Mac to Linux | `wezterm connect SSHMUX:linux` |
+| Mac to Linux | `wezterm connect archpc` |
 | Linux to Mac | `wezterm connect mac` |
 | Reconnect to local terminals | `wezterm connect unix` |
 
