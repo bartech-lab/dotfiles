@@ -557,14 +557,14 @@ MACOS_DOCK_APPS=(
 
 # Finder sidebar favorites, in order; the same places as the archpc Dolphin sidebar.
 MACOS_SIDEBAR=(
+    "/Applications"
     "$HOME"
     "$HOME/logbook"
     "$HOME/dotfiles"
     "$HOME/Documents"
     "$HOME/Downloads"
-    "$HOME/Projects"
     "$HOME/Pictures"
-    "/Applications"
+    "$HOME/Projects"
 )
 
 # Replace the Finder sidebar favorites with MACOS_SIDEBAR. Missing folders are skipped and named.
@@ -618,16 +618,26 @@ macos-dock() {
         echo "dockutil missing: brew install dockutil" >&2
         return 1
     fi
-    dockutil --remove all --no-restart >/dev/null
-    local app
+    local app attempt installed=()
     for app in "${MACOS_DOCK_APPS[@]}"; do
         if [[ -d "$app" ]]; then
-            dockutil --add "$app" --no-restart >/dev/null
+            installed+=("$app")
         else
             echo "  skipped, not installed: ${${app:t}%.app}"
         fi
     done
-    killall Dock 2>/dev/null || true
+    # A Dock that is still relaunching (macos-defaults restarts it just before) writes its
+    # old list over these edits, so check the result and redo it once.
+    for attempt in 1 2; do
+        sleep 2
+        dockutil --remove all --no-restart >/dev/null
+        for app in "${installed[@]}"; do
+            dockutil --add "$app" --no-restart >/dev/null
+        done
+        killall Dock 2>/dev/null || true
+        sleep 2
+        (( $(defaults read com.apple.dock persistent-apps | grep -c '"tile-type"') == ${#installed} )) && break
+    done
     echo "✅ Dock set from MACOS_DOCK_APPS"
 }
 
