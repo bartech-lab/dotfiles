@@ -82,6 +82,7 @@ _macos_defaults_result() {
 # - Privacy: no analytics, improvement data sharing or personalised ads; Apple's
 #   diagnostics upload host is blocked in /etc/hosts
 # - AutoFill: no "Fill code" pop-up for Mail and Messages codes in ordinary text fields
+# - Siri Suggestions: no learning from or suggestions in any installed app
 # - UI: faster window resize, expanded save panels, always show scrollbars
 # - Security: application firewall on, disable quarantine dialog, login window info
 # - System: disable boot sound, Photos auto-open
@@ -139,6 +140,13 @@ macos-defaults() {
 
     # AutoFill: no "Fill code" pop-up for Mail and Messages codes in ordinary text fields
     defaults write NSGlobalDomain NSAutoFillHeuristicsEnabled -bool false
+
+    # Siri Suggestions & Privacy: every installed app off for "Learn from this App" and
+    # "Show Siri Suggestions in App"; apps installed later need another run
+    local -a siri_apps=(${(f)"$(for app in /Applications/*.app(N) /Applications/Utilities/*.app(N) /System/Applications/*.app(N) /System/Applications/Utilities/*.app(N) /System/Cryptexes/App/System/Applications/*.app(N); do defaults read "$app/Contents/Info" CFBundleIdentifier 2>/dev/null; done | sort -u)"})
+    defaults write com.apple.suggestions SiriCanLearnFromAppBlacklist -array "${siri_apps[@]}"
+    defaults write com.apple.suggestions AppCanShowSiriSuggestionsBlacklist -array "${siri_apps[@]}"
+    notifyutil -p com.apple.suggestions.settingsChanged
 
     # Sound: turn off "Play user interface sound effects" (Trash, screenshot, etc.)
     defaults write NSGlobalDomain com.apple.sound.uiaudio.enabled -int 0

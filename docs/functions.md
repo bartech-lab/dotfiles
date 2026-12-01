@@ -291,6 +291,7 @@ macos-disable-notification-sounds [--dry-run] [--verbose] [--exclude "App Name"]
 - No personalised ads, no advertising identifier
 - No Look Up suggestions from Apple
 - No "Fill code" pop-up for Mail and Messages codes in ordinary text fields
+- Siri Suggestions & Privacy: every installed app stops "Learn from this App" and "Show Siri Suggestions in App"
 
 #### Hot Corners
 - All corners disabled (no accidental triggers)
