@@ -98,7 +98,7 @@ cask "keka"                     # Archive extractor (7z, rar support)
 cask "kekaexternalhelper"       # Keka Finder integration
 # cask "paintbrush"             # Removed 2026-07: abandoned upstream since 2021 — use Preview markup or Pinta
 cask "stats"                    # System monitor in menu bar
-# cask "tg-pro"                 # Temperature monitoring for Mac -> commenting this one out, causing checksum issue
+cask "tg-pro"                   # Temperature monitoring and fan control
 cask "visual-studio-code"       # Code editor
 cask "localsend"                # Cross-platform file sharing
 cask "bitwarden"                # Password manager

@@ -1099,8 +1099,6 @@ else
     if [[ "$DOTFILES_OS" == macos ]]; then
         echo "Log out and back in so every macOS setting takes effect"
         echo "Run: macos-system-analysis to review services"
-        echo ""
-        echo "📌 TG Pro: install manually → https://www.tunabellysoftware.com/tgpro/"
     elif [[ "$DOTFILES_OS" == linux ]]; then
         echo "Run: pacup to update all packages"
         echo "Run: pacman-optimize to optimize pacman.conf"
