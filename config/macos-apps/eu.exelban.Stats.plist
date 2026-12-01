@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>Battery_battery_additional</key>
-	<string>percentage</string>
+	<string>innerPercentage</string>
+	<key>Battery_battery_color</key>
+	<true/>
 	<key>Battery_state</key>
 	<true/>
 	<key>CPU_state</key>
