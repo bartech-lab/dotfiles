@@ -13,7 +13,7 @@
 	<key>LaunchAtLoginNext</key>
 	<true/>
 	<key>NSStatusItem Preferred Position CombinedModules</key>
-	<real>175.0</real>
+	<real>173.0</real>
 	<key>NSStatusItem Restore Position Battery_battery</key>
 	<integer>207</integer>
 	<key>NSStatusItem Restore Position Network_speed</key>
@@ -53,11 +53,11 @@
 	<key>runAtLoginInitialized</key>
 	<true/>
 	<key>sensor_Average CPU</key>
-	<true/>
+	<false/>
 	<key>sensor_Average System Total</key>
 	<false/>
 	<key>sensor_Hottest CPU</key>
-	<true/>
+	<false/>
 	<key>sensor_PDTR</key>
 	<false/>
 	<key>sensor_PSTR</key>
@@ -66,5 +66,11 @@
 	<false/>
 	<key>setupProcess</key>
 	<true/>
+	<key>stack_Average CPU_index</key>
+	<integer>0</integer>
+	<key>stack_Hottest CPU_index</key>
+	<integer>1</integer>
+	<key>stack_PSTR_index</key>
+	<integer>2</integer>
 </dict>
 </plist>
