@@ -9,7 +9,7 @@ default. This LaunchAgent gives every app these defaults once:
 | Setting | Default | Why |
 |---|---|---|
 | Mic Mode | Voice Isolation | removes keyboard, fan and room noise |
-| Center Stage | on | keeps you framed when you move |
+| Center Stage | off | the frame stays still instead of following you |
 | Portrait | on | blurs the room behind you |
 | Gesture reactions | off | a thumbs-up on camera does not set off fireworks |
 

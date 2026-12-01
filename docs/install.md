@@ -219,7 +219,7 @@ See [ai-caffeine README](../ai-caffeine/README.md) for mechanisms and tuning.
 ## Mic and camera defaults for every app (macOS)
 
 Installed automatically by `./install.sh` on macOS. A LaunchAgent gives every
-app Voice Isolation, Center Stage and Portrait, with gesture reactions off.
+app Voice Isolation and Portrait, with Center Stage and gesture reactions off.
 It keeps settings you change later in the menu-bar video menu, and puts back
 what macOS resets. Check with `~/dotfiles/mic-camera-defaults/mic-camera-defaults --status`.
 

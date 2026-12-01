@@ -86,7 +86,7 @@ func effect(_ name: String, _ constantName: String, on: Bool) -> Setting {
 
 let settings = [
     micMode,
-    effect("center-stage", "CenterStage", on: true),
+    effect("center-stage", "CenterStage", on: false),
     effect("portrait", "BackgroundBlur", on: true),
     effect("gesture-reactions", "Gestures", on: false),
 ]

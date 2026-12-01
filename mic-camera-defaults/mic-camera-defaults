@@ -1,7 +1,7 @@
 #!/bin/bash
 # LaunchAgent com.bartech.mic-camera-defaults (macOS, KeepAlive): gives every app the
-# default Mic Mode (Voice Isolation) and camera effects (Center Stage and
-# Portrait on, gesture reactions off) once, keeps later manual choices, and
+# default Mic Mode (Voice Isolation) and camera effects (Portrait on,
+# Center Stage and gesture reactions off) once, keeps later manual choices, and
 # puts settings back if macOS resets them. Builds the Swift agent when its
 # source changes. Pass --once or --status through for a manual run.
 set -u
