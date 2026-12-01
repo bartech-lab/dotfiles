@@ -24,8 +24,9 @@ ROOT = os.environ.get(
     f"/sys/fs/cgroup/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/app.slice")
 UNIT_GLOB = "app-org.wezfurlong.wezterm@*.service"
 WARN, ACT = 75, 90
-PROTECTED = {"claude", "zsh", "bash", "sh", "fish", "wezterm-gui", "wezterm-mux-server", "wezterm",
-             "ssh", "sshd", "tmux", "systemd", "nvim", "vim"}
+# Compared with /proc/PID/comm, which the kernel cuts to 15 characters ("wezterm-mux-ser").
+PROTECTED = {name[:15] for name in ("claude", "zsh", "bash", "sh", "fish", "wezterm-gui", "wezterm-mux-server",
+                                    "wezterm", "ssh", "sshd", "tmux", "systemd", "nvim", "vim")}
 INTERVAL, COOLDOWN = 5, 15
 TITLES = {"warn": "WezTerm memory is high", "critical": "WezTerm memory is critical, nothing killed",
           "act": "WezTerm memory guard acted"}

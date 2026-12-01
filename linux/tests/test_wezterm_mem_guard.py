@@ -142,11 +142,13 @@ class GuardTest(unittest.TestCase):
         shell = self.spawn("zsh", mib=96)
         small = self.spawn("pytest", mib=8)
         large = self.spawn("node", mib=48)
+        mux = self.spawn("wezterm-mux-server", mib=160)
         self.write_cgroup(int(0.95 * HIGH))
         out = self.run_once()
         self.assertTrue(out.startswith("critical"), out)
         self.assertIn(f"kill {large.pid}", out)
-        for p in (claude, shell, small, large):
+        self.assertNotIn(f"kill {mux.pid}", out)
+        for p in (claude, shell, small, large, mux):
             self.assertTrue(self.alive(p))
         self.assertIn("nothing killed", self.notes.read_text())
 
