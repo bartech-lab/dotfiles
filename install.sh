@@ -1103,7 +1103,7 @@ else
         echo "Log out and back in so every macOS setting takes effect"
         echo "Run: macos-system-analysis to review services"
         echo ""
-        echo "📌 TG Pro (paid license, not installed automatically): brew install --cask tg-pro, then activate it and set the fan rules in docs/install.md"
+        echo "📌 TG Pro (paid license, not installed automatically): brew install --cask tg-pro && macos-app-settings apply, then open it, activate it and set the fan rules in docs/install.md"
     elif [[ "$DOTFILES_OS" == linux ]]; then
         echo "Run: pacup to update all packages"
         echo "Run: pacman-optimize to optimize pacman.conf"
