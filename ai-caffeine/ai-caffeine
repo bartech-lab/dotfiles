@@ -87,6 +87,7 @@ fi
 
 active=0
 holder_pid=""
+sleep_pid=""
 
 stop_holder() {
     [ -n "$holder_pid" ] || return 0
@@ -96,6 +97,7 @@ stop_holder() {
 }
 
 cleanup() {
+    [ -n "$sleep_pid" ] && kill "$sleep_pid" 2>/dev/null
     stop_holder
     if [ "$OS" = "Linux" ] && have_kconfig; then
         restore_autolock
@@ -138,5 +140,9 @@ while true; do
             log "released: no agent processes"
         fi
     fi
-    sleep "$INTERVAL"
+    # Sleep in the background so SIGTERM runs the trap at once, not after the
+    # sleep. 9>&- keeps the sleep from holding the single-instance lock.
+    sleep "$INTERVAL" 9>&- &
+    sleep_pid=$!
+    wait "$sleep_pid"
 done
