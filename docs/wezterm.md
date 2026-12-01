@@ -119,6 +119,15 @@ remain on their original host. An existing agent in an ordinary Ghostty tab is
 not adopted automatically. Resume its saved conversation in WezTerm after
 exiting the original process, if needed.
 
+## Upgrading
+
+A new WezTerm window cannot attach to a background server started by an older version. It shows an error until the server restarts.
+Restarting the server closes every tab on that machine and stops what runs in them, agent sessions included.
+Upgrade only when no tab runs work. Install the package and restart the server in one step.
+On Linux, stop the server with `kill $(pgrep -x wezterm-mux-ser)`.
+`pkill -x wezterm-mux-server` matches nothing there: the kernel keeps only the first 15 characters of a process name.
+Until the restart, a window from the old version still reaches the running tabs.
+
 ## Validation
 
 `wezterm show-keys` validates configuration loading. `wezterm cli --prefer-mux
