@@ -192,6 +192,19 @@ class PhotoDupes(unittest.TestCase):
         reports = list((self.cache / "photo-dupes").glob("*/report.txt"))
         self.assertEqual(len(reports), 1)
 
+    def test_corrupt_dng_is_reported_unreadable_and_the_run_continues(self):
+        save_jpeg(self.dir / "orig.jpg", scene(2), "2024:01:01 10:00:00")
+        (self.dir / "copy.jpg").write_bytes((self.dir / "orig.jpg").read_bytes())
+        # TIFF header whose IFD offset points far past the end of the file
+        (self.dir / "bad.dng").write_bytes(b"II*\x00" + (100000).to_bytes(4, "little"))
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("unreadable", result.stderr)
+        self.assertIn("bad.dng", result.stderr)
+        report = (self.out / "report.txt").read_text()
+        self.assertIn("orig.jpg", report)
+        self.assertIn("copy.jpg", report)
+
     def test_missing_directory_is_a_usage_error(self):
         env = {**os.environ, "XDG_CACHE_HOME": str(self.cache)}
         result = subprocess.run([str(SCRIPT), str(self.dir / "nope")], env=env, capture_output=True, text=True)

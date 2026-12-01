@@ -31,6 +31,10 @@ class WebCatalogSettings(unittest.TestCase):
             json.dump(data, f)
         return path
 
+    def read(self, path):
+        with open(path) as f:
+            return f.read()
+
     def load(self, path):
         with open(path) as f:
             return json.load(f)
@@ -69,6 +73,38 @@ class WebCatalogSettings(unittest.TestCase):
         os.utime(a, (1, 1))
         self.run_script()
         self.assertEqual(os.stat(a).st_mtime, 1)
+
+    def test_flag_without_value_prints_usage_and_exits_2(self):
+        for flag in ("--webcatalog-dir", "--config-dir"):
+            r = subprocess.run([sys.executable, SCRIPT, flag], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, f"{flag}: {r.stderr}")
+            self.assertIn("webcatalog-settings.py [--dry-run]", r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+
+    def test_write_is_atomic_and_leaves_no_temp_file(self):
+        a = self.settings("photon/protonmail/users/u1", {"settings": {"toolbar": True}})
+        before = self.read(a)
+        # sitecustomize makes json.dump write half a document and then crash, as a kill mid-write would.
+        hook = os.path.join(os.path.dirname(self.base), "hook")
+        os.makedirs(hook)
+        with open(os.path.join(hook, "sitecustomize.py"), "w") as f:
+            f.write("import json\n"
+                    "def dump(obj, fp, **kw):\n"
+                    "    fp.write('{\"settings\": {\"toolb')\n"
+                    "    fp.flush()\n"
+                    "    raise RuntimeError('crash mid-write')\n"
+                    "json.dump = dump\n")
+        env = {**os.environ, "PYTHONPATH": hook}
+        r = subprocess.run([sys.executable, SCRIPT, "--webcatalog-dir", self.base, "--config-dir", self.config],
+                           capture_output=True, text=True, env=env)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.read(a), before)
+        self.assertEqual(os.listdir(os.path.dirname(a)), ["settings.json"])
+
+    def test_successful_write_leaves_only_settings_json(self):
+        a = self.settings("photon/protonmail/users/u1", {"settings": {"toolbar": True}})
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertEqual(os.listdir(os.path.dirname(a)), ["settings.json"])
 
 
 if __name__ == "__main__":

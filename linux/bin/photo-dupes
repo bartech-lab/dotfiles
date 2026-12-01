@@ -49,7 +49,10 @@ def dng_jpeg(data):
 def load(path, data):
     """Open a file as a PIL image with orientation applied, or None."""
     if path.suffix.lower() == ".dng" and data[:3] != b"\xff\xd8\xff":
-        data = dng_jpeg(data)
+        try:
+            data = dng_jpeg(data)
+        except struct.error:
+            data = None
         if data is None:
             return None
     try:

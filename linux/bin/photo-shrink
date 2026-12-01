@@ -97,7 +97,12 @@ def target_taken(src):
 def trash(path):
     dest = os.environ.get("PHOTO_SHRINK_TRASH_DIR")
     if dest:
-        shutil.move(str(path), os.path.join(dest, path.name))
+        target = Path(dest) / path.name
+        n = 2
+        while target.exists():
+            target = Path(dest) / f"{path.stem} ({n}){path.suffix}"
+            n += 1
+        shutil.move(str(path), str(target))
     else:
         subprocess.run(["gio", "trash", str(path)], check=True)
 

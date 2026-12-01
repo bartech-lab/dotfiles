@@ -177,6 +177,19 @@ class DngExtract(PhotoShrinkCase):
         with Image.open(io.BytesIO(data)) as im:
             self.assertEqual(im.n_frames, 2)
 
+    def test_same_named_originals_from_two_folders_both_survive_in_the_trash(self):
+        other = self.dir.parent / "photos2"
+        other.mkdir()
+        first = tiff_with_strip(jpeg_bytes(90, seed=7))
+        second = tiff_with_strip(jpeg_bytes(90, seed=8))
+        self.put("IMG_1.DNG", first)
+        (other / "IMG_1.DNG").write_bytes(second)
+        self.assertEqual(self.apply().returncode, 0)
+        result = self.run_script("--apply", str(other))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        contents = sorted(p.read_bytes() for p in self.trash.iterdir())
+        self.assertEqual(contents, sorted([first, second]))
+
     def test_dng_that_is_really_a_jpeg_is_renamed_untouched(self):
         jpeg = jpeg_bytes(95, seed=8)
         dng = self.put("IMG_3.DNG", jpeg)

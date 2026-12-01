@@ -15,9 +15,9 @@ fail() {
 out="$(timeout 600 ssh -o ConnectTimeout=20 mac '
   a=$(defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null) || a=unreadable
   echo "adid=$a"
-  /usr/bin/log show --last 25h --style compact \
-    --predicate "process == \"SubmitDiagInfo\" AND (eventMessage CONTAINS \"optIn:\" OR eventMessage CONTAINS \"job(s)\" OR eventMessage CONTAINS \"sent request\")" 2>/dev/null \
-    | grep -E "optIn:|job\(s\)|sent request"
+  l=$(/usr/bin/log show --last 25h --style compact \
+    --predicate "process == \"SubmitDiagInfo\" AND (eventMessage CONTAINS \"optIn:\" OR eventMessage CONTAINS \"job(s)\" OR eventMessage CONTAINS \"sent request\")" 2>/dev/null) || exit 1
+  printf "%s\n" "$l" | grep -E "optIn:|job\(s\)|sent request"
   [ $? -le 1 ]  # grep exits 1 when no daily run fell in the window; that is not a failure
 ')" || fail "SSH or log read on privmac failed"
 

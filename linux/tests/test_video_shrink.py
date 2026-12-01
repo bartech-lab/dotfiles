@@ -554,6 +554,37 @@ class DoneRecordTests(Fixtures):
 
 # ---------- 8: fix_meta.py ----------
 
+@unittest.skipUnless(LINUX and HAVE_FFMPEG, "video-shrink tests need Linux with ffmpeg/ffprobe")
+class MacCheckDateTests(Base):
+    """The creation date tag is pasted into an ssh command; a stub ssh/scp on PATH records what it gets."""
+
+    def apply_with_date(self, date):
+        clip = self.work / "c.mov"
+        make_clip(clip, size="64x64", seconds=1, audio=False,
+                  extra=["-metadata", f"com.apple.quicktime.creationdate={date}", "-movflags", "use_metadata_tags"])
+        stubs, log = self.tmp / "stubs", self.tmp / "ssh.log"
+        stubs.mkdir()
+        for name in ("ssh", "scp"):
+            stub = stubs / name
+            stub.write_text(f'#!/bin/sh\nprintf "%s %s\\n" {name} "$*" >> "{log}"\necho "MAC OK"\n')
+            stub.chmod(0o755)
+        env = dict(os.environ, PATH=f"{stubs}:{os.environ['PATH']}", VS_MAC="stubmac",
+                   VS_TRASH_DIR=str(self.trash), XDG_CACHE_HOME=str(self.cache))
+        subprocess.run([str(SCRIPT), "--apply", str(clip)], capture_output=True, text=True, env=env, timeout=300)
+        return [l for l in log.read_text().splitlines() if "vs-mac-check /tmp/vs-check.mp4" in l]
+
+    def test_normal_creation_date_reaches_the_mac_check(self):
+        calls = self.apply_with_date("2026-07-14T18:03:22+0200")
+        self.assertEqual(len(calls), 1, calls)
+        self.assertTrue(calls[0].endswith(" '2026-07-14T18:03:22+0200'"), calls[0])
+
+    def test_creation_date_with_a_quote_never_reaches_ssh(self):
+        calls = self.apply_with_date("2026-07-14T18:03:22+0200'; touch /tmp/x; '")
+        self.assertEqual(len(calls), 1, calls)
+        self.assertTrue(calls[0].endswith(" '-'"), calls[0])
+        self.assertNotIn("touch", calls[0])
+
+
 @unittest.skipUnless(LINUX and HAVE_FFMPEG, "fix_meta tests need Linux with ffmpeg/ffprobe")
 class FixMetaTests(unittest.TestCase):
     @classmethod

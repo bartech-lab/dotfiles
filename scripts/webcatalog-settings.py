@@ -14,6 +14,7 @@ import glob
 import json
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 
@@ -26,6 +27,9 @@ def main(argv):
     for flag in opts:
         if flag in args:
             i = args.index(flag)
+            if i + 1 >= len(args):
+                print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
+                return 2
             opts[flag] = args[i + 1]
             del args[i:i + 2]
     if args:
@@ -54,8 +58,15 @@ def main(argv):
                 print(f"  → Would set in WebCatalog {slug}: {', '.join(changed)}")
                 continue
             current.update(tracked)
-            with open(path, "w") as f:
-                json.dump(data, f)
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w") as f:
+                    json.dump(data, f)
+                os.replace(tmp, path)
+            except BaseException:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+                raise
             print(f"✓ WebCatalog {slug}: {len(changed)} setting(s) set")
     return 0
 

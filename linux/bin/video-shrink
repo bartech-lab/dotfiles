@@ -159,6 +159,7 @@ verify() { # src out cls -> prints FAIL lines, and one "SCORE ..." line
   [[ $cls != sdr ]] && hdr=1
   [[ $cls == dv ]] && dv=1
   date=$(tag "$src" com.apple.quicktime.creationdate)
+  [[ $date =~ ^[0-9TZ:+.-]+$ ]] || date= # only what an ISO 8601 date holds goes into the ssh command
   mac=$(scp -q "$out" "$MAC:/tmp/vs-check.mp4" </dev/null &&
     ssh -n "$MAC" "/tmp/vs-mac-check /tmp/vs-check.mp4 $hdr $dv $sf '${date:--}'")
   ssh -n "$MAC" 'rm -f /tmp/vs-check.mp4'
