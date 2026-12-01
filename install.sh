@@ -280,9 +280,10 @@ com.bartech.mic-camera-defaults
 com.bartech.safari-webdriver
 com.bartech.diag-report-cleanup
 com.bartech.ad-identifier-off
+com.bartech.siri-suggestions-off
 HEARTBEATCONF
     else
-        for label in com.bartech.chrome-share-extensions com.bartech.mic-camera-defaults com.bartech.safari-webdriver com.bartech.diag-report-cleanup com.bartech.ad-identifier-off; do
+        for label in com.bartech.chrome-share-extensions com.bartech.mic-camera-defaults com.bartech.safari-webdriver com.bartech.diag-report-cleanup com.bartech.ad-identifier-off com.bartech.siri-suggestions-off; do
             grep -qx "$label" ~/.config/launchd-heartbeat/monitored-labels.conf \
                 || echo "$label" >> ~/.config/launchd-heartbeat/monitored-labels.conf
         done
@@ -300,6 +301,8 @@ ensure_launchagent_plist "com.bartech.chrome-share-extensions" "$DOTFILES_DIR/sc
 ensure_launchagent_plist "com.bartech.diag-report-cleanup" "$DOTFILES_DIR/scripts/diag-report-cleanup" 300
 # Turn the advertising identifier off again after the daily Apple account sync (scripts/ad-identifier-off)
 ensure_launchagent_plist "com.bartech.ad-identifier-off" "$DOTFILES_DIR/scripts/ad-identifier-off" 300
+# Siri Suggestions off for apps installed after macos-defaults (scripts/siri-suggestions-off)
+ensure_launchagent_plist "com.bartech.siri-suggestions-off" "$DOTFILES_DIR/scripts/siri-suggestions-off" 3600
 
 # Default mic mode and camera effects for every app (macOS only; see mic-camera-defaults/README.md)
 if [[ "$DOTFILES_OS" == macos ]]; then

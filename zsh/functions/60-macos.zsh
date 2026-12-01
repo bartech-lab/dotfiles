@@ -142,11 +142,8 @@ macos-defaults() {
     defaults write NSGlobalDomain NSAutoFillHeuristicsEnabled -bool false
 
     # Siri Suggestions & Privacy: every installed app off for "Learn from this App" and
-    # "Show Siri Suggestions in App"; apps installed later need another run
-    local -a siri_apps=(${(f)"$(for app in /Applications/*.app(N) /Applications/Utilities/*.app(N) /System/Applications/*.app(N) /System/Applications/Utilities/*.app(N) /System/Cryptexes/App/System/Applications/*.app(N); do defaults read "$app/Contents/Info" CFBundleIdentifier 2>/dev/null; done | sort -u)"})
-    defaults write com.apple.suggestions SiriCanLearnFromAppBlacklist -array "${siri_apps[@]}"
-    defaults write com.apple.suggestions AppCanShowSiriSuggestionsBlacklist -array "${siri_apps[@]}"
-    notifyutil -p com.apple.suggestions.settingsChanged
+    # "Show Siri Suggestions in App"; the hourly LaunchAgent covers apps installed later
+    "$HOME/dotfiles/scripts/siri-suggestions-off"
 
     # Sound: turn off "Play user interface sound effects" (Trash, screenshot, etc.)
     defaults write NSGlobalDomain com.apple.sound.uiaudio.enabled -int 0
