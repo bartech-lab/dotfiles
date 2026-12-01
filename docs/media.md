@@ -339,11 +339,11 @@ brew "pngquant"     # PNG quantizer
 
 ## Alternatives
 
-### Handbrake
+### Shutter Encoder
 
-Installed via cask for GUI encoding:
+Installed via cask for GUI encoding (a front end for FFmpeg):
 ```bash
-open -a Handbrake
+open -a "Shutter Encoder"
 ```
 
 ### FFmpeg directly
