@@ -13,7 +13,8 @@ if [[ -x "$HOME/dotfiles/scripts/bin/gh-account" ]]; then
 fi
 
 # Commands run over ssh and by agent tools read only ~/.zshenv, so they missed ~/.local/bin (claude,
-# ops tools) and, on macOS, Homebrew. Append them; interactive shells reorder PATH in .zshrc anyway.
+# ops tools) and, on macOS, Homebrew. Put them first, as .zshrc does, so they get the same tools
+# (Homebrew python3, not the old /usr/bin one).
 typeset -U path
-[[ -d "$HOME/.local/bin" ]] && path+=("$HOME/.local/bin")
-[[ -d /opt/homebrew/bin ]] && path+=(/opt/homebrew/bin)
+[[ -d "$HOME/.local/bin" ]] && path=("$HOME/.local/bin" $path)
+[[ -d /opt/homebrew/bin ]] && path=(/opt/homebrew/bin $path)
