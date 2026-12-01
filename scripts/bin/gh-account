@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Transparent gh wrapper that picks the GitHub account. It runs gh as the work
+# account (login kept in ~/.config/gh-work) when:
+#   - the current folder is ~/Projects/work or inside it, or
+#   - -R/--repo names an owner listed in ~/.config/gh-work/owners (one per line,
+#     kept local so organisation names stay out of this public repo).
+# Everything else uses the personal login. An explicit GH_CONFIG_DIR wins.
+# Wired up by scripts/shims/gh (PATH) and the gh() function in zsh/zshenv.zsh.
+set -euo pipefail
+
+self=$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")
+real=${GH_ACCOUNT_REAL_GH:-}
+if [[ -z $real ]]; then
+  for candidate in /opt/homebrew/bin/gh /usr/local/bin/gh /usr/bin/gh; do
+    if [[ -x $candidate && "$(readlink -f "$candidate" 2>/dev/null)" != "$self" ]]; then
+      real=$candidate
+      break
+    fi
+  done
+fi
+[[ -n $real ]] || { echo "gh-account: real gh binary not found" >&2; exit 127; }
+
+work_config="$HOME/.config/gh-work"
+
+repo_owner() {
+  local repo="" prev="" a
+  for a in "$@"; do
+    case $prev in -R|--repo) repo=$a ;; esac
+    case $a in
+      --repo=*) repo=${a#--repo=} ;;
+      -R?*) repo=${a#-R} ;;
+    esac
+    prev=$a
+  done
+  repo=${repo#*://}
+  local -a parts
+  IFS=/ read -r -a parts <<<"$repo"
+  # OWNER/REPO, HOST/OWNER/REPO, or a URL with the scheme already removed.
+  if (( ${#parts[@]} >= 3 )); then printf '%s' "${parts[1]}"; else printf '%s' "${parts[0]:-}"; fi
+}
+
+is_work() {
+  [[ $PWD == "$HOME/Projects/work" || $PWD == "$HOME/Projects/work/"* ]] && return 0
+  [[ -f $work_config/owners ]] || return 1
+  local owner
+  owner=$(repo_owner "$@")
+  [[ -n $owner ]] && grep -qixF -- "$owner" "$work_config/owners"
+}
+
+if [[ -z ${GH_CONFIG_DIR:-} ]] && is_work "$@"; then
+  export GH_CONFIG_DIR=$work_config
+fi
+exec "$real" "$@"
