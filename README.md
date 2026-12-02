@@ -174,6 +174,7 @@ dotfiles-doctor
 - [WezTerm configuration](docs/wezterm.md) - Pro theme, Meslo 11 font, persistent local tabs, and direct tab shortcuts
 - `macos-defaults` - Apply comprehensive system preferences (Dock, Finder, Screenshots/Screen Recording, Keyboard, UI)
 - `macos-defaults-export` - Export current macOS settings to a backup script
+- `scripts/mac-settings-diff start|show` - Find the `defaults write` line behind a setting changed in a settings window
 - `macos-dock` - Set the pinned Dock apps from `MACOS_DOCK_APPS`
 - `macos-sidebar` - Set the Finder sidebar favorites from `MACOS_SIDEBAR`
 - `macos-login-items` - Add the apps in `MACOS_LOGIN_ITEMS` as login items

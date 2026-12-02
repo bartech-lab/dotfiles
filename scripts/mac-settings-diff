@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Find the preference key behind a setting changed in a macOS settings window.
+
+    mac-settings-diff start   save every preference (`defaults read` and `defaults -currentHost read`)
+    mac-settings-diff show    print what changed since `start`, as `defaults write` lines
+
+Use it when a setting is about to be changed by hand and should land in dotfiles:
+run `start`, change the setting, run `show`. Each changed top-level key is one line:
+
+    defaults write com.apple.dock tilesize -int 48
+    defaults -currentHost write com.apple.Spotlight MenuItemHidden -bool true
+    defaults delete com.apple.dock autohide                   (the key is gone)
+    # com.apple.finder FXInfoPanesExpanded: dictionary changed; see `defaults read ...`
+
+macOS itself rewrites some keys (timestamps, window positions) while you work, so
+`show` can list more than the one setting: pick the line that matches. The snapshot
+lives in $TMPDIR/mac-settings-diff-<uid>/ and is replaced by the next `start`.
+Exit 0 on success, 1 when `defaults` fails, 2 on a usage error or `show` before `start`.
+"""
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+SCOPES = {"user": [], "host": ["-currentHost"]}
+DOMAIN = re.compile(r'^    (?:"((?:[^"\\]|\\.)*)"|(\S+)) =\s+\{$')
+KEY = re.compile(r'^        (?:"((?:[^"\\]|\\.)*)"|(\S+)) = ')
+FLAGS = {"integer": "-int", "float": "-float", "string": "-string", "boolean": "-bool"}
+
+
+def unquote(quoted, bare):
+    return re.sub(r"\\(.)", r"\1", quoted) if quoted is not None else bare
+
+
+def parse(text):
+    """Map (domain, top-level key) to the text of its value, nested lines included."""
+    settings = {}
+    domain = current = None
+    for line in text.splitlines():
+        found = DOMAIN.match(line)
+        if found:
+            domain, current = unquote(*found.groups()), None
+            continue
+        if domain is None:
+            continue
+        if line == "    };":
+            domain = current = None
+            continue
+        found = KEY.match(line)
+        if found:
+            current = (domain, unquote(*found.groups()))
+            settings[current] = line[found.end():]
+        elif current:
+            settings[current] += "\n" + line
+    return settings
+
+
+def defaults(*args):
+    done = subprocess.run(["defaults", *args], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise RuntimeError(f"defaults {' '.join(args)} failed: {done.stderr.strip()[:200]}")
+    return done.stdout
+
+
+def state_dir():
+    return os.path.join(os.environ.get("TMPDIR") or tempfile.gettempdir(), f"mac-settings-diff-{os.getuid()}")
+
+
+def start():
+    dumps = {scope: defaults(*flags, "read") for scope, flags in SCOPES.items()}
+    os.makedirs(state_dir(), mode=0o700, exist_ok=True)
+    for scope, text in dumps.items():
+        with open(os.path.join(state_dir(), scope), "w", encoding="utf-8") as fh:
+            fh.write(text)
+    print("Saved. Change the setting now, then run: mac-settings-diff show")
+    return 0
+
+
+def line_for(flags, domain, key, removed):
+    name = "NSGlobalDomain" if domain == "Apple Global Domain" else domain
+    head = " ".join(["defaults", *flags])
+    target = f"{shlex.quote(name)} {shlex.quote(key)}"
+    if removed:
+        return f"{head} delete {target}"
+    kind = defaults(*flags, "read-type", name, key).strip().removeprefix("Type is ")
+    if kind not in FLAGS:
+        return f"# {name} {key}: {kind} changed; see `{head} read {target}`"
+    value = defaults(*flags, "read", name, key).rstrip("\n")
+    if kind == "boolean":
+        value = "true" if value == "1" else "false"
+    return f"{head} write {target} {FLAGS[kind]} {shlex.quote(value)}"
+
+
+def show():
+    lines = []
+    for scope, flags in SCOPES.items():
+        try:
+            with open(os.path.join(state_dir(), scope), encoding="utf-8") as fh:
+                before = parse(fh.read())
+        except OSError:
+            print("mac-settings-diff: no snapshot; run `mac-settings-diff start` first", file=sys.stderr)
+            return 2
+        after = parse(defaults(*flags, "read"))
+        for domain, key in sorted(set(before) | set(after)):
+            if before.get((domain, key)) != after.get((domain, key)):
+                lines.append(line_for(flags, domain, key, (domain, key) not in after))
+    print("\n".join(lines) if lines else "No setting changed since `start`.")
+    return 0
+
+
+def main(argv):
+    if argv not in (["start"], ["show"]):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    try:
+        return start() if argv == ["start"] else show()
+    except RuntimeError as exc:
+        print(f"mac-settings-diff: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
