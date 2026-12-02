@@ -93,7 +93,7 @@ cask "brave-browser"            # Privacy-focused browser
 cask "android-platform-tools"   # ADB, fastboot for Android development
 cask "ghostty"                  # Modern terminal emulator (GPU-accelerated)
 cask "wezterm@nightly"                 # GPU terminal and multiplexer; archpc runs wezterm-nightly-bin, upgrade both the same day or the mux link breaks
-cask "hammerspoon"              # Hotkeys and automation; autoclicker on Ctrl+Alt+Cmd+C (config/hammerspoon)
+cask "hammerspoon"              # Hotkeys and automation; autoclicker on Cmd+Option+. (config/hammerspoon)
 cask "iina"                     # Modern macOS video player
 cask "keka"                     # Archive extractor (7z, rar support)
 cask "kekaexternalhelper"       # Keka Finder integration
