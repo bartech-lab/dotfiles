@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 import unittest
 
 SCRIPT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "mac-settings-diff")
@@ -20,6 +21,9 @@ if args[0] == "-currentHost":
     scope, args = "host", args[1:]
 if args == ["read"]:
     sys.stdout.write(open(os.path.join(root, scope + ".txt")).read()); sys.exit(0)
+if args[0] == "read" and len(args) == 2:
+    keys = json.load(open(os.path.join(root, "domains.json")))[scope + "|" + args[1]]
+    print("{"); [print(f"    {k} = {v};") for k, v in keys.items()]; print("}"); sys.exit(0)
 kind, value = json.load(open(os.path.join(root, "values.json")))["|".join([scope, args[1], args[2]])]
 print("Type is " + kind if args[0] == "read-type" else value)
 '''
@@ -134,6 +138,62 @@ class MacSettingsDiffTest(unittest.TestCase):
         self.assertIn("could not connect", result.stderr)
         os.remove(os.path.join(self.root, "fail"))
         self.assertEqual(self.run_tool("show").returncode, 2)
+
+    def since_last(self, *args):
+        env = {**self.env, "MAC_SETTINGS_STATE": os.path.join(self.root, "state"),
+               "MAC_SETTINGS_IGNORE": os.path.join(self.root, "ignore")}
+        return subprocess.run(["python3", SCRIPT, "since-last", *args], capture_output=True, text=True,
+                              env=env, timeout=30)
+
+    def test_since_last_saves_a_baseline_first_then_reports_changes_until_accepted(self):
+        with open(os.path.join(self.root, "ignore"), "w") as fh:
+            fh.write("# noise\ncom.apple.spotlightknowledge  # whole domain\ncom.apple.dock last-*\n")
+        before = {'"com.apple.dock"': {"tilesize": "36", '"last-messagetrace-stamp"': "1"},
+                  '"com.apple.spotlightknowledge"': {"anything": "1"}}
+        self.world(before)
+        first = self.since_last()
+        self.assertEqual((first.returncode, first.stdout.strip()), (0, "Baseline saved."))
+        after = {'"com.apple.dock"': {"tilesize": "48", '"last-messagetrace-stamp"': "2"},
+                 '"com.apple.spotlightknowledge"': {"anything": "2"}}
+        self.world(after, values={"user|com.apple.dock|tilesize": ["integer", "48"]})
+        self.assertEqual(self.since_last().stdout.splitlines(), ["defaults write com.apple.dock tilesize -int 48"])
+        self.assertEqual(self.since_last().stdout.splitlines(), ["defaults write com.apple.dock tilesize -int 48"])
+        self.assertEqual(self.since_last("--accept").stdout.strip(), "Baseline saved.")
+        self.assertEqual(self.since_last().stdout.strip(), "No setting changed since the baseline.")
+
+    def prefs(self, *files):
+        """files: (relative path under ~/Library/Preferences, age in minutes)."""
+        now = time.time()
+        for rel, minutes in files:
+            path = os.path.join(self.root, "Library", "Preferences", rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").close()
+            os.utime(path, (now - minutes * 60, now - minutes * 60))
+
+    def run_recent(self, *args):
+        return subprocess.run(["python3", SCRIPT, "recent", *args], capture_output=True, text=True,
+                              env={**self.env, "HOME": self.root}, timeout=30)
+
+    def test_recent_lists_domains_changed_in_the_window_newest_first(self):
+        self.prefs(("com.apple.dock.plist", 30), ("com.apple.controlcenter.plist", 5),
+                   ("ByHost/com.apple.Spotlight.C898C0BD-76F0-57C6-84C6-5F61529C728C.plist", 50),
+                   ("com.apple.finder.plist", 3 * 60), ("notes.txt", 1))
+        lines = self.run_recent("2").stdout.splitlines()
+        self.assertEqual([line.split(" ago  ", 1)[1] for line in lines], [
+            "defaults read com.apple.controlcenter",
+            "defaults read com.apple.dock",
+            "defaults -currentHost read com.apple.Spotlight",
+        ])
+        self.assertEqual(len(self.run_recent().stdout.splitlines()), 4)
+
+    def test_recent_with_words_prints_the_matching_keys_as_lines(self):
+        self.prefs(("com.apple.controlcenter.plist", 5), ("com.apple.dock.plist", 26 * 60))
+        with open(os.path.join(self.root, "domains.json"), "w") as fh:
+            json.dump({"user|com.apple.controlcenter": {"BatteryShowPercentage": "1", "NSStatusItem": "1"},
+                       "user|com.apple.dock": {"BatteryShowPercentage": "1"}}, fh)
+        self.world({}, values={"user|com.apple.controlcenter|BatteryShowPercentage": ["boolean", "1"]})
+        self.assertEqual(self.run_recent("battery").stdout.splitlines(),
+                         ["defaults write com.apple.controlcenter BatteryShowPercentage -bool true"])
 
     def test_an_unknown_argument_prints_the_usage(self):
         result = self.run_tool("watch")

@@ -1,0 +1,7 @@
+# Keys macOS rewrites on its own; `mac-settings-diff since-last` drops them.
+# One `domain [key]` per line, shell-style wildcards; a domain alone drops all its keys.
+# Seeded 2026-12-02 from a 20-minute idle snapshot on privmac; /spare adds the noise it finds.
+ContextStoreAgent
+com.apple.knowledge-agent
+com.apple.xpc.activity2
+com.apple.icloud.searchpartyuseragent  *Date

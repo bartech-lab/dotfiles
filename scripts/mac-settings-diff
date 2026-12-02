@@ -1,28 +1,40 @@
 #!/usr/bin/env python3
 """Find the preference key behind a setting changed in a macOS settings window.
 
-    mac-settings-diff start   save every preference (`defaults read` and `defaults -currentHost read`)
-    mac-settings-diff show    print what changed since `start`, as `defaults write` lines
+    mac-settings-diff start                save every preference (`defaults read` and `-currentHost`)
+    mac-settings-diff show                 print what changed since `start`, as `defaults write` lines
+    mac-settings-diff recent [HOURS] [WORD ...]
+                                           list the preference domains changed in the last HOURS
+                                           (default 24), newest first; with WORDs, print the keys of
+                                           those domains whose name contains a word, as lines
+    mac-settings-diff since-last [--accept]
+                                           print what changed since the saved baseline, without the
+                                           keys in the ignore list; --accept saves the current
+                                           settings as the new baseline (the first run saves one)
 
-Use it when a setting is about to be changed by hand and should land in dotfiles:
-run `start`, change the setting, run `show`. Each changed top-level key is one line:
+Each changed top-level key is one line:
 
     defaults write com.apple.dock tilesize -int 48
     defaults -currentHost write com.apple.Spotlight MenuItemHidden -bool true
     defaults delete com.apple.dock autohide                   (the key is gone)
     # com.apple.finder FXInfoPanesExpanded: dictionary changed; see `defaults read ...`
 
-macOS itself rewrites some keys (timestamps, window positions) while you work, so
-`show` can list more than the one setting: pick the line that matches. The snapshot
-lives in $TMPDIR/mac-settings-diff-<uid>/ and is replaced by the next `start`.
+macOS itself rewrites many keys (timestamps, window positions, caches). `show` and
+`recent` print them too; `since-last` drops every domain or key listed in
+config/mac-settings-diff/ignore beside this repository's scripts (MAC_SETTINGS_IGNORE
+overrides the path): one `domain [key]` per line, shell-style wildcards, `#` comments.
+The `start` snapshot lives in $TMPDIR/mac-settings-diff-<uid>/, the `since-last`
+baseline in ~/.local/state/mac-settings-diff/ (MAC_SETTINGS_STATE overrides it).
 Exit 0 on success, 1 when `defaults` fails, 2 on a usage error or `show` before `start`.
 """
+import fnmatch
 import os
 import re
 import shlex
 import subprocess
 import sys
 import tempfile
+import time
 
 SCOPES = {"user": [], "host": ["-currentHost"]}
 DOMAIN = re.compile(r'^    (?:"((?:[^"\\]|\\.)*)"|(\S+)) =\s+\{$')
@@ -68,14 +80,38 @@ def state_dir():
     return os.path.join(os.environ.get("TMPDIR") or tempfile.gettempdir(), f"mac-settings-diff-{os.getuid()}")
 
 
-def start():
+def baseline_dir():
+    return os.environ.get("MAC_SETTINGS_STATE") or os.path.expanduser("~/.local/state/mac-settings-diff")
+
+
+def save(folder):
     dumps = {scope: defaults(*flags, "read") for scope, flags in SCOPES.items()}
-    os.makedirs(state_dir(), mode=0o700, exist_ok=True)
+    os.makedirs(folder, mode=0o700, exist_ok=True)
     for scope, text in dumps.items():
-        with open(os.path.join(state_dir(), scope), "w", encoding="utf-8") as fh:
+        with open(os.path.join(folder, scope), "w", encoding="utf-8") as fh:
             fh.write(text)
+
+
+def start():
+    save(state_dir())
     print("Saved. Change the setting now, then run: mac-settings-diff show")
     return 0
+
+
+def ignore_rules():
+    path = os.environ.get("MAC_SETTINGS_IGNORE") or os.path.join(
+        os.path.dirname(os.path.realpath(__file__)), "..", "config", "mac-settings-diff", "ignore")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            rows = [line.split("#", 1)[0].split() for line in fh]
+    except OSError:
+        return []
+    return [(row[0], row[1] if len(row) > 1 else "*") for row in rows if row]
+
+
+def ignored(rules, domain, key):
+    name = "NSGlobalDomain" if domain == "Apple Global Domain" else domain
+    return any(fnmatch.fnmatchcase(name, d) and fnmatch.fnmatchcase(key, k) for d, k in rules)
 
 
 def line_for(flags, domain, key, removed):
@@ -93,32 +129,98 @@ def line_for(flags, domain, key, removed):
     return f"{head} write {target} {FLAGS[kind]} {shlex.quote(value)}"
 
 
-def show():
+def changes(folder, rules=()):
+    """Lines for every key that differs between the snapshot in folder and now; None without one."""
     lines = []
     for scope, flags in SCOPES.items():
         try:
-            with open(os.path.join(state_dir(), scope), encoding="utf-8") as fh:
+            with open(os.path.join(folder, scope), encoding="utf-8") as fh:
                 before = parse(fh.read())
         except OSError:
-            print("mac-settings-diff: no snapshot; run `mac-settings-diff start` first", file=sys.stderr)
-            return 2
+            return None
         after = parse(defaults(*flags, "read"))
         for domain, key in sorted(set(before) | set(after)):
-            if before.get((domain, key)) != after.get((domain, key)):
+            if before.get((domain, key)) != after.get((domain, key)) and not ignored(rules, domain, key):
                 lines.append(line_for(flags, domain, key, (domain, key) not in after))
+    return lines
+
+
+def show():
+    lines = changes(state_dir())
+    if lines is None:
+        print("mac-settings-diff: no snapshot; run `mac-settings-diff start` first", file=sys.stderr)
+        return 2
     print("\n".join(lines) if lines else "No setting changed since `start`.")
     return 0
 
 
+def since_last(accept):
+    if accept or not os.path.exists(os.path.join(baseline_dir(), "user")):
+        save(baseline_dir())
+        print("Baseline saved.")
+        return 0
+    lines = changes(baseline_dir(), ignore_rules())
+    print("\n".join(lines) if lines else "No setting changed since the baseline.")
+    return 0
+
+
+def recent(hours, words):
+    prefs = os.path.expanduser("~/Library/Preferences")
+    now = time.time()
+    found = {}
+    for folder, flags in ((prefs, []), (os.path.join(prefs, "ByHost"), ["-currentHost"])):
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            continue
+        for name in names:
+            if not name.endswith(".plist"):
+                continue
+            age = now - os.stat(os.path.join(folder, name)).st_mtime
+            domain = name[:-len(".plist")]
+            if flags:
+                domain = domain.rsplit(".", 1)[0]
+            if age <= hours * 3600 and age < found.get((domain, tuple(flags)), (float("inf"),))[0]:
+                found[(domain, tuple(flags))] = (age,)
+    lines = []
+    for (domain, flags), (age,) in sorted(found.items(), key=lambda item: item[1][0]):
+        head = " ".join(["defaults", *flags])
+        if not words:
+            lines.append(f"{age / 60:6.0f} min ago  {head} read {shlex.quote(domain)}")
+            continue
+        try:
+            keys = sorted({key for _, key in parse(wrap(domain, defaults(*flags, "read", domain)))})
+        except RuntimeError:
+            continue
+        for key in keys:
+            if any(word.lower() in key.lower() for word in words):
+                lines.append(line_for(list(flags), domain, key, False))
+    print("\n".join(lines) if lines else f"Nothing found in the last {hours:g} hours.")
+    return 0
+
+
+def wrap(domain, text):
+    """Indent one domain's `defaults read` output so parse() reads it like the full dump."""
+    body = text.strip().splitlines()[1:-1]
+    return "\n".join(["{", f'    "{domain}" =     {{', *("    " + line for line in body), "    };", "}"])
+
+
 def main(argv):
-    if argv not in (["start"], ["show"]):
-        print(__doc__.strip(), file=sys.stderr)
-        return 2
     try:
-        return start() if argv == ["start"] else show()
+        if argv in (["start"], ["show"]):
+            return start() if argv == ["start"] else show()
+        if argv[:1] == ["since-last"] and argv[1:] in ([], ["--accept"]):
+            return since_last(argv[1:] == ["--accept"])
+        if argv[:1] == ["recent"]:
+            hours, words = 24.0, argv[1:]
+            if words and re.fullmatch(r"\d+(\.\d+)?", words[0]):
+                hours, words = float(words[0]), words[1:]
+            return recent(hours, words)
     except RuntimeError as exc:
         print(f"mac-settings-diff: {exc}", file=sys.stderr)
         return 1
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

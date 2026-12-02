@@ -206,6 +206,8 @@ macos-defaults              # Apply all system defaults
 macos-defaults-export       # Export current settings to a script
 ~/dotfiles/scripts/mac-settings-diff start   # Before changing a setting by hand: save every preference
 ~/dotfiles/scripts/mac-settings-diff show    # After: print the changed keys as `defaults write` lines
+~/dotfiles/scripts/mac-settings-diff recent 48 battery  # Keys named like the word in domains changed in 48 hours
+~/dotfiles/scripts/mac-settings-diff since-last [--accept]  # Changes since the saved baseline, minus config/mac-settings-diff/ignore
 macos-dock                  # Replace the Dock with MACOS_DOCK_APPS (60-macos.zsh), needs dockutil
 macos-sidebar               # Replace the Finder sidebar with MACOS_SIDEBAR (builds scripts/macos/finder-sidebar.c)
 macos-login-items           # Add MACOS_LOGIN_ITEMS as login items (Filen, Standard Notes, Chrome, menu bar apps)
