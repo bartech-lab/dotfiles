@@ -82,7 +82,6 @@ brew "dockutil"         # Sets the Dock from MACOS_DOCK_APPS (macos-dock)
 brew "utiluti"          # Default apps per file type (config/utiluti/types.plist)
 brew "poppler"          # pdfinfo, pdftotext for the job-offer CV checks
 brew "uv"               # Python tool runner; agents skills (job-offer, interview-prep) call it. Replaced pipx 2026-07
-brew "herdr"            # Terminal workspace manager: projects sidebar, tabs, SSH machines (archpc uses herdr.dev/install.sh, not in pacman or AUR)
 
 # ============================================================================
 # GUI Applications (Casks)
