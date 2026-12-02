@@ -719,6 +719,17 @@ fi
 
 fi  # End macOS Ghostty config
 
+# Hammerspoon config (macOS): autoclicker hotkey
+if [[ "$DOTFILES_OS" == macos ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  → Would link: ~/.hammerspoon/init.lua → $DOTFILES_DIR/config/hammerspoon/init.lua"
+    else
+        mkdir -p "$HOME/.hammerspoon"
+        ln -sf "$DOTFILES_DIR/config/hammerspoon/init.lua" "$HOME/.hammerspoon/init.lua"
+        echo "✓ Linked Hammerspoon config"
+    fi
+fi
+
 # Ghostty XDG config (in addition to macOS path)
 XDG_GHOSTTY_DIR="$HOME/.config/ghostty"
 XDG_GHOSTTY_CONFIG="$XDG_GHOSTTY_DIR/config"
