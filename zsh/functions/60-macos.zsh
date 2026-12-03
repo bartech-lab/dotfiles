@@ -424,10 +424,11 @@ macos-defaults() {
     defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
     defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 
-    # Trackpad: no three-finger swipes; full-screen apps and Mission Control stay on four fingers
+    # Trackpad: no three-finger swipes or tap; full-screen apps and Mission Control stay on four fingers
     for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
         defaults write "$domain" TrackpadThreeFingerHorizSwipeGesture -int 0
         defaults write "$domain" TrackpadThreeFingerVertSwipeGesture -int 0
+        defaults write "$domain" TrackpadThreeFingerTapGesture -int 0
     done
     
     # ============================================
