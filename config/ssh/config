@@ -1,7 +1,9 @@
+# Shared ssh defaults for every machine. Each live ~/.ssh/config ends with:
+#   Match all
+#   Include ~/dotfiles/config/ssh/config
+# ssh keeps the first value it reads, so host blocks in the live file win over these.
+# Hosts, users, addresses and key paths stay in the live file, never here (this repo is public).
 Host *
   AddKeysToAgent yes
   ServerAliveInterval 60
   ServerAliveCountMax 3
-  ControlMaster auto
-  ControlPath ~/.ssh/control-%C
-  ControlPersist 600
