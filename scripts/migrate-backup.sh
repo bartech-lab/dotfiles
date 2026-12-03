@@ -164,8 +164,8 @@ cat >> macos-defaults.sh << 'SCRIPT_EOF'
 SCRIPT_EOF
 
 # Export Trackpad settings
-echo "# Trackpad: enable tap to click" >> macos-defaults.sh
-defaults read com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking 2>/dev/null && echo "defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool $(defaults read com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking)" >> macos-defaults.sh || echo "defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true" >> macos-defaults.sh
+echo "# Trackpad: tap to click (off unless set)" >> macos-defaults.sh
+echo "defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool $(defaults read com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking 2>/dev/null || echo false)" >> macos-defaults.sh
 
 cat >> macos-defaults.sh << 'SCRIPT_EOF'
 

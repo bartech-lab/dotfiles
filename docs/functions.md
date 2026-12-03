@@ -281,6 +281,7 @@ macos-disable-notification-sounds [--dry-run] [--verbose] [--exclude "App Name"]
 #### Trackpad
 - No tap to click: a click needs a real press
 - No gestures (swipes, pinch, rotate, smart zoom, Force Click); two-finger scroll and secondary click stay
+- Magic Mouse: no gestures (smart zoom, Mission Control, swipe between pages); scrolling stays
 
 #### System
 - Disable boot sound

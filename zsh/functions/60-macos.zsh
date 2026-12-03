@@ -445,6 +445,14 @@ macos-defaults() {
     defaults write com.apple.dock showDesktopGestureEnabled -bool false
     defaults write NSGlobalDomain AppleEnableSwipeNavigateWithScrolls -bool false
     defaults write NSGlobalDomain com.apple.trackpad.forceClick -bool false
+
+    # Magic Mouse: no gestures; scrolling stays
+    for domain in com.apple.AppleMultitouchMouse com.apple.driver.AppleBluetoothMultitouch.mouse; do
+        defaults write "$domain" MouseOneFingerDoubleTapGesture -int 0
+        defaults write "$domain" MouseTwoFingerDoubleTapGesture -int 0
+        defaults write "$domain" MouseTwoFingerHorizSwipeGesture -int 0
+    done
+    defaults write NSGlobalDomain AppleEnableMouseSwipeNavigateWithScrolls -bool false
     
     # ============================================
     # PHOTOS SETTINGS
