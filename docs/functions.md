@@ -279,7 +279,8 @@ macos-disable-notification-sounds [--dry-run] [--verbose] [--exclude "App Name"]
 - Disable "Are you sure?" dialog for downloaded apps
 
 #### Trackpad
-- Enable tap to click
+- No tap to click: a click needs a real press
+- No gestures (swipes, pinch, rotate, smart zoom, Force Click); two-finger scroll and secondary click stay
 
 #### System
 - Disable boot sound

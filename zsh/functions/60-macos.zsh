@@ -416,13 +416,14 @@ macos-defaults() {
     # TRACKPAD SETTINGS
     # ============================================
     
-    # Trackpad: enable tap to click
-    defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
+    # Trackpad: no tap to click; a click needs a real press
+    defaults write com.apple.AppleMultitouchTrackpad Clicking -bool false
+    defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool false
 
     # Trackpad: tracking speed (System Settings scale 0-3; set on privmac 2026-11-27)
     defaults write NSGlobalDomain com.apple.trackpad.scaling -float 1
-    defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
-    defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
+    defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 0
+    defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 0
 
     # Trackpad: no gestures; keep two-finger scroll and secondary click
     for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
