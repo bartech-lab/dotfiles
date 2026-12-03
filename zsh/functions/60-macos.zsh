@@ -2,6 +2,11 @@
 # macOS defaults and system helpers
 [[ "$DOTFILES_OS" != macos ]] && return 0
 
+# Run WezTerm from its app bundle, not the Homebrew symlink. Started through the symlink,
+# `wezterm connect archpc` opens a window macOS does not count as WezTerm: no Dock icon,
+# and a minimized window lands beside the Trash.
+wezterm() { /Applications/WezTerm.app/Contents/MacOS/wezterm "$@"; }
+
 # Narrow the default Date, Size and Kind list columns in an exported Finder plist.
 # Finder keeps the other columns at fixed widths, so wide ones push a list into a sideways scroll bar.
 # Without saved columns (a fresh Mac), write Finder's full column list; a partial list breaks list view.
