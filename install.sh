@@ -946,6 +946,11 @@ for browser in brave chrome; do
     fi
 done
 
+# Logbook helpers (both machines): `apps` prints the applications tracker, `chatgpt-import` imports a ChatGPT export
+for script in apps chatgpt-import; do
+    config_symlinks "$DOTFILES_DIR/scripts/bin/$script" "$HOME/.local/bin/$script" "$script"
+done
+
 # ============================================================================
 # Linux-Specific Config Symlinks
 # ============================================================================
@@ -992,10 +997,20 @@ if [[ "$DOTFILES_OS" == linux ]]; then
     config_symlinks "$DOTFILES_DIR/linux/bin/privmac-telemetry-check" "$HOME/.local/bin/privmac-telemetry-check" "privmac telemetry check"
     config_symlinks "$DOTFILES_DIR/linux/systemd/privmac-telemetry-check.service" "$HOME/.config/systemd/user/privmac-telemetry-check.service" "privmac telemetry check unit"
     config_symlinks "$DOTFILES_DIR/linux/systemd/privmac-telemetry-check.timer" "$HOME/.config/systemd/user/privmac-telemetry-check.timer" "privmac telemetry check timer"
+
+    # Every 3 days: notify when watched upstream reports change
+    config_symlinks "$DOTFILES_DIR/linux/bin/upstream-reports-watch" "$HOME/.local/bin/upstream-reports-watch" "upstream reports watch"
+    config_symlinks "$DOTFILES_DIR/linux/systemd/upstream-reports-watch.service" "$HOME/.config/systemd/user/upstream-reports-watch.service" "upstream reports watch unit"
+    config_symlinks "$DOTFILES_DIR/linux/systemd/upstream-reports-watch.timer" "$HOME/.config/systemd/user/upstream-reports-watch.timer" "upstream reports watch timer"
+
+    # Keep Wayland clipboard contents after the source app exits (no 0-byte Spectacle captures)
+    config_symlinks "$DOTFILES_DIR/linux/systemd/wl-clip-persist.service" "$HOME/.config/systemd/user/wl-clip-persist.service" "wl-clip-persist unit"
     if [[ "$DRY_RUN" != true ]]; then
         systemctl --user daemon-reload
         systemctl --user enable --now demo-wake-ping.timer
         systemctl --user enable --now privmac-telemetry-check.timer
+        systemctl --user enable --now upstream-reports-watch.timer
+        systemctl --user enable wl-clip-persist.service
         systemctl --user enable --now wezterm-mem-guard.service
     fi
 

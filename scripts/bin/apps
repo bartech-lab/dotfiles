@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec python3 -I "$HOME/logbook/_tools/apps.py" "$@"

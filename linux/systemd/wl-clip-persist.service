@@ -1,0 +1,17 @@
+[Unit]
+Description=Keep Wayland clipboard contents after the source application exits
+Documentation=https://github.com/Linus789/wl-clip-persist
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=simple
+# --ignore-event-on-error: never persist a selection whose transfer failed.
+# This is what stops a raced Spectacle capture becoming a 0-byte clipboard entry.
+ExecStart=/usr/bin/wl-clip-persist --clipboard regular --ignore-event-on-error --reconnect-tries inf
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

@@ -164,6 +164,7 @@ dotfiles-doctor
 - `discord-openasar-status` - Show the current OpenAsar state
 - `filen-fix-sync-retry [--check]` - Patch Filen sync to retry failed tasks after 60 s instead of halting until a manual resume; `filen-patches/setup.sh` reapplies it after Filen updates (see [Functions Reference](docs/functions.md#filen-fix-sync-retry))
 - `agent-skills-sync [name ...]` - Mirror skills from the Claude-synced skill bundle into ~/.agents/skills, which Codex and OMP both read
+- `apps`, `chatgpt-import <export.zip>` - Print the job applications tracker, import a ChatGPT export; both run helpers from `~/logbook/_tools` (see [Functions Reference](docs/functions.md#logbook-helpers-scriptsbin-linked-into-localbin-on-both-platforms))
 
 ### Git & macOS Helpers
 

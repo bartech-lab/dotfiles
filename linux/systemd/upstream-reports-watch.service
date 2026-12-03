@@ -1,0 +1,7 @@
+[Unit]
+Description=Notify on changes to the latest Playwright release, Playwright issue 43967, ZapZap issue 1038 and ZapZap PR 1047
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/upstream-reports-watch

@@ -1,0 +1,56 @@
+#!/bin/bash
+# Notify when Playwright issue 43967, the latest Playwright release on npm, ZapZap issue 1038 or ZapZap pull request 1047 changes.
+# Mozilla bug 2090055 and D340360 were dropped on 2026-11-20 after the fix landed. A new Playwright release means: check whether it is 1.66, then run the casebook Firefox tests. Runs from a systemd user timer.
+# Comments and reviews by OWN_LOGIN (the user's own account) are not counted, so the user's own posts do not trigger a notification.
+# Health record in the state file: last_attempt, last_success, last_failure. Exits non-zero on failure.
+set -u
+issue=43967
+ops=${OPS_BIN:-$HOME/.agents/ops/bin/ops}
+state=${WATCH_STATE:-$HOME/.local/state/upstream-reports-watch}
+release_url=${RELEASE_API:-https://registry.npmjs.org/playwright/latest}
+issue_url=${ISSUE_API:-https://api.github.com/repos/microsoft/playwright/issues/$issue}
+zapzap_url=${ZAPZAP_API:-https://api.github.com/repos/rafatosta/zapzap/issues/1038}
+pr_url=${ZAPZAP_PR_API:-https://api.github.com/repos/rafatosta/zapzap/pulls/1047}
+own=${OWN_LOGIN:-bartech-lab}
+mkdir -p "$state"
+date -Is >"$state/last_attempt"
+
+fail() {
+    echo "$(date -Is) $1" >"$state/last_failure"
+    echo "$1" >&2
+    exit 1
+}
+
+release_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$release_url") || fail "npm request failed"
+issue_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$issue_url") || fail "GitHub request failed"
+zapzap_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$zapzap_url") || fail "GitHub request failed (ZapZap)"
+pr_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$pr_url") || fail "GitHub request failed (ZapZap PR)"
+reviews_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$pr_url/reviews") || fail "GitHub request failed (ZapZap PR reviews)"
+field() { python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$1" "$2"; }
+list() { curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$1?per_page=100"; }
+issue_comments=$(list "$(field "$issue_json" comments_url)") || fail "GitHub request failed (comments)"
+zapzap_comments=$(list "$(field "$zapzap_json" comments_url)") || fail "GitHub request failed (ZapZap comments)"
+pr_comments=$(list "$(field "$pr_json" comments_url)") || fail "GitHub request failed (ZapZap PR comments)"
+pr_review_comments=$(list "$(field "$pr_json" review_comments_url)") || fail "GitHub request failed (ZapZap PR review comments)"
+now=$(python3 -I -c '
+import json, sys
+b = json.loads(sys.argv[1])
+i = json.loads(sys.argv[2])
+z = json.loads(sys.argv[4])
+p = json.loads(sys.argv[5])
+v = json.loads(sys.argv[6])
+own = sys.argv[7]
+def others(raw):
+    return sum(1 for x in json.loads(raw) if x["user"]["login"] != own)
+print("playwright-release: {}".format(b["version"]))
+print("issue: {} comments={} labels={} assignees={}".format(i["state"], others(sys.argv[8]), ",".join(sorted(x["name"] for x in i["labels"])), ",".join(sorted(x["login"] for x in i["assignees"]))))
+print("zapzap: {} comments={} labels={} assignees={}".format(z["state"], others(sys.argv[9]), ",".join(sorted(x["name"] for x in z["labels"])), ",".join(sorted(x["login"] for x in z["assignees"]))))
+print("zapzap-pr: {} merged={} comments={} review_comments={} reviews={} labels={}".format(p["state"], p["merged"], others(sys.argv[10]), others(sys.argv[11]), ",".join(x["state"] for x in v if x["user"]["login"] != own), ",".join(sorted(x["name"] for x in p["labels"]))))
+' "$release_json" "$issue_json" "" "$zapzap_json" "$pr_json" "$reviews_json" "$own" "$issue_comments" "$zapzap_comments" "$pr_comments" "$pr_review_comments") || fail "unexpected response shape"
+
+old=$(cat "$state/snapshot" 2>/dev/null || true)
+if [[ -n $old && $now != "$old" ]]; then
+    "$ops" notify "Upstream reports changed" "$now" || fail "notification failed"
+fi
+echo "$now" >"$state/snapshot"
+date -Is >"$state/last_success"

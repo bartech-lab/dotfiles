@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the watched upstream reports every 3 days
+
+[Timer]
+OnCalendar=*-*-1/3 09:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

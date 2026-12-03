@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec bash "$HOME/logbook/_tools/chatgpt-import.sh" "$@"
