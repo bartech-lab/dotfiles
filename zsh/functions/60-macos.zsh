@@ -424,8 +424,13 @@ macos-defaults() {
     defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
     defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 
-    # Trackpad: no three- or four-finger swipes, three-finger tap or four-finger pinch
+    # Trackpad: no gestures; keep two-finger scroll and secondary click
     for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
+        defaults write "$domain" TrackpadPinch -bool false
+        defaults write "$domain" TrackpadRotate -bool false
+        defaults write "$domain" TrackpadTwoFingerDoubleTapGesture -int 0
+        defaults write "$domain" TrackpadTwoFingerFromRightEdgeSwipeGesture -int 0
+        defaults write "$domain" TrackpadFiveFingerPinchGesture -int 0
         defaults write "$domain" TrackpadThreeFingerHorizSwipeGesture -int 0
         defaults write "$domain" TrackpadThreeFingerVertSwipeGesture -int 0
         defaults write "$domain" TrackpadThreeFingerTapGesture -int 0
@@ -436,6 +441,9 @@ macos-defaults() {
     defaults write com.apple.dock showMissionControlGestureEnabled -bool false
     defaults write com.apple.dock showAppExposeGestureEnabled -bool false
     defaults write com.apple.dock showLaunchpadGestureEnabled -bool false
+    defaults write com.apple.dock showDesktopGestureEnabled -bool false
+    defaults write NSGlobalDomain AppleEnableSwipeNavigateWithScrolls -bool false
+    defaults write NSGlobalDomain com.apple.trackpad.forceClick -bool false
     
     # ============================================
     # PHOTOS SETTINGS
