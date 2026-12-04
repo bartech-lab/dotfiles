@@ -354,7 +354,7 @@ Options:
 
 ### macos-disable-notification-center
 
-Turn off `Show in Notification Center` for every app, so no notification stays there. Banners still appear. This covers background services that System Settings does not list (Software Update, Wi-Fi, Bluetooth and others). It writes the setting directly (`scripts/bin/notification-center-off`) and restarts the notification service when something changed. Every interactive shell reruns it in the background when an app registered since the last run. Log: `~/Library/Logs/notification-center-off.log`.
+Turn off `Show in Notification Center` for every app, so no notification stays there. Banners still appear. This covers background services that System Settings does not list (Software Update, Wi-Fi, Bluetooth and others). It writes the setting directly (`scripts/bin/notification-center-off`) and restarts the notification service when something changed. Apps installed later need another run.
 
 ```bash
 macos-disable-notification-center

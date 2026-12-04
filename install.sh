@@ -919,8 +919,7 @@ PY
             || echo "⚠️  Notification sounds not turned off; give the terminal Accessibility access, then rerun: macos-disable-notification-sounds" >&2
         zsh "$DOTFILES_DIR/scripts/macos-disable-notification-sounds.sh" --target allow --only Tips \
             || echo "⚠️  Tips notifications not turned off; rerun: macos-disable-notification-sounds --target allow --only Tips" >&2
-        # Nothing kept in Notification Center for any app. Each interactive shell
-        # repeats this for apps installed later (60-macos.zsh).
+        # Nothing kept in Notification Center for any app installed so far.
         "$DOTFILES_DIR/scripts/bin/notification-center-off" \
             || echo "⚠️  Notification Center not turned off; rerun: macos-disable-notification-center" >&2
     fi
