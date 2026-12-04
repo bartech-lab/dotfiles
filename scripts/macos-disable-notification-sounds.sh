@@ -192,7 +192,11 @@ func launchNotificationsPane() {
     process.arguments = ["x-apple.systempreferences:com.apple.Notifications-Settings.extension"]
     try? process.run()
     process.waitUntilExit()
-    Thread.sleep(forTimeInterval: 2.0)
+    // Wait up to 15 s for the window: a fixed 2 s was sometimes too short.
+    for _ in 0..<30 where systemSettingsWindow() == nil {
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+    Thread.sleep(forTimeInterval: 1.0)
 }
 
 func systemSettingsWindow() -> AXUIElement? {
