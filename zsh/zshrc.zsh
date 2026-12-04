@@ -95,6 +95,22 @@ _zst_mark brew
     export __GL_VRR_ALLOWED=1
     export __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1
     export MOZ_ENABLE_WAYLAND=1
+    # A WezTerm server started from an SSH login lacks the desktop's display, and every tab
+    # reconnecting to it inherits that, so clipboard images cannot be pasted. Take the display
+    # from the running desktop session when its socket exists.
+    [[ -z "$WAYLAND_DISPLAY" ]] && () {
+      local _line _desk_WAYLAND_DISPLAY _desk_DISPLAY _desk_XDG_SESSION_TYPE
+      for _line in ${(f)"$(systemctl --user show-environment 2>/dev/null)"}; do
+        case $_line in
+          WAYLAND_DISPLAY=*|DISPLAY=*|XDG_SESSION_TYPE=*) typeset "_desk_${_line%%=*}=${_line#*=}" ;;
+        esac
+      done
+      if [[ -n "$_desk_WAYLAND_DISPLAY" && -S "${XDG_RUNTIME_DIR:-/run/user/$UID}/$_desk_WAYLAND_DISPLAY" ]]; then
+        export WAYLAND_DISPLAY=$_desk_WAYLAND_DISPLAY
+        [[ -n "$_desk_DISPLAY" ]] && export DISPLAY=$_desk_DISPLAY
+        [[ -n "$_desk_XDG_SESSION_TYPE" ]] && export XDG_SESSION_TYPE=$_desk_XDG_SESSION_TYPE
+      fi
+    }
   fi
 }
 
