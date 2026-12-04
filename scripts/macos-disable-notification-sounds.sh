@@ -6,14 +6,18 @@ typeset -a excludes=()
 dry_run=false
 verbose=false
 list_only=false
+target=sound
 
 usage() {
     cat <<'EOF'
 Usage: macos-disable-notification-sounds.sh [options]
 
 Disable macOS notification sounds for every app listed in System Settings.
+With --target center, hide every app's notifications from Notification Center instead.
 
 Options:
+  --target <name>      sound (default): Play sound for notification
+                       center: Show in Notification Center
   --dry-run            Show what would change without modifying settings
   --verbose            Print per-app progress details
   --list               List discovered notification entries and exit
@@ -24,6 +28,7 @@ Examples:
   macos-disable-notification-sounds.sh
   macos-disable-notification-sounds.sh --dry-run --verbose
   macos-disable-notification-sounds.sh --exclude "Microsoft Defender"
+  macos-disable-notification-sounds.sh --target center
 EOF
 }
 
@@ -37,6 +42,15 @@ while (( $# > 0 )); do
             ;;
         --list)
             list_only=true
+            ;;
+        --target)
+            shift
+            if [[ "${1:-}" != (sound|center) ]]; then
+                print -u2 "--target takes sound or center"
+                usage
+                exit 1
+            fi
+            target="$1"
             ;;
         --exclude)
             shift
@@ -91,6 +105,7 @@ let dryRun = env["DOTFILES_NOTIFICATION_DRY_RUN"] == "1"
 let verbose = env["DOTFILES_NOTIFICATION_VERBOSE"] == "1"
 let listOnly = env["DOTFILES_NOTIFICATION_LIST_ONLY"] == "1"
 let excludePath = env["DOTFILES_NOTIFICATION_EXCLUDE_FILE"] ?? ""
+let target = env["DOTFILES_NOTIFICATION_TARGET"] ?? "sound"
 
 func loadExcludedNames(from path: String) -> Set<String> {
     guard !path.isEmpty, FileManager.default.fileExists(atPath: path) else {
@@ -266,6 +281,13 @@ func soundCheckbox(in detailArea: AXUIElement) -> AXUIElement? {
     return nil
 }
 
+func targetCheckbox(in detailArea: AXUIElement) -> AXUIElement? {
+    if target == "center" {
+        return descendants(of: detailArea).first { role(of: $0) == "AXCheckBox" && detail(of: $0) == "Notification Center" }
+    }
+    return soundCheckbox(in: detailArea)
+}
+
 func baseAppName(from label: String) -> String {
     label.split(separator: ",", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? label
 }
@@ -289,7 +311,9 @@ func process(entries: [Entry]) throws -> Counts {
             continue
         }
 
-        if !entry.label.contains("Sounds") {
+        // The overview label lists what is on ("Badges, Sounds, Desktop") or says "Off";
+        // it never mentions Notification Center, so that target opens every app.
+        if entry.label.hasSuffix(", Off") || (target == "sound" && !entry.label.contains("Sounds")) {
             counts.alreadyOff += 1
             log("already off: \(appName)")
             continue
@@ -304,9 +328,9 @@ func process(entries: [Entry]) throws -> Counts {
             continue
         }
 
-        guard let checkbox = soundCheckbox(in: detailArea) else {
+        guard let checkbox = targetCheckbox(in: detailArea) else {
             counts.failed += 1
-            print("failed: \(appName) (sound toggle not found)")
+            print("failed: \(appName) (\(target) toggle not found)")
             try? ensureOverview()
             continue
         }
@@ -403,4 +427,5 @@ DOTFILES_NOTIFICATION_DRY_RUN=$([[ "$dry_run" == true ]] && printf '1' || printf
 DOTFILES_NOTIFICATION_VERBOSE=$([[ "$verbose" == true ]] && printf '1' || printf '0') \
 DOTFILES_NOTIFICATION_LIST_ONLY=$([[ "$list_only" == true ]] && printf '1' || printf '0') \
 DOTFILES_NOTIFICATION_EXCLUDE_FILE="$exclude_file" \
+DOTFILES_NOTIFICATION_TARGET="$target" \
 /usr/bin/swift "$swift_file"

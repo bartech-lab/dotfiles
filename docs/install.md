@@ -37,7 +37,7 @@ The installer will:
 - On macOS, by hand for every calendar account you add: Calendar > Settings > Accounts > Refresh Calendars > Every 1 minute. Google does not push changes to Calendar.app, and macOS has no default for new accounts. `scripts/validate-setup.sh` warns about any account left slower
 - On macOS: Open text and code files in CotEditor (`config/utiluti/types.plist`). macOS asks once to confirm plain text and property lists
 - On macOS: Run `macos-defaults` (asks for the sudo password), `macos-dock`, `macos-sidebar`, `macos-login-items` and `macos-debloat --yes`, which deletes GarageBand, iMovie, Keynote, Pages and Numbers
-- On macOS: Run `macos-disable-notification-sounds`, which turns off the notification sound for every app in System Settings. The terminal needs Accessibility access first; without it the installer prints the command to rerun
+- On macOS: Run `macos-disable-notification-sounds`, which turns off the notification sound for every app in System Settings. Then `macos-disable-notification-center` keeps every app out of Notification Center. The terminal needs Accessibility access first; without it the installer prints the command to rerun
 - On Linux: Install yay AUR helper, install packages via `pacman` and `yay`
 - Enable daily Homebrew autoupdate for formulae (macOS) or systemd timers (Linux)
 - Link dotfiles functions loader

@@ -1165,6 +1165,12 @@ macos-disable-notification-sounds() {
     "$script_path" "$@"
 }
 
+# Hide every app's notifications from Notification Center (banners still show).
+# Same script and options as macos-disable-notification-sounds.
+macos-disable-notification-center() {
+    macos-disable-notification-sounds --target center "$@"
+}
+
 
 # Tracked app settings (config/macos-apps): `macos-app-settings apply [--dry-run]`,
 # or `macos-app-settings export DOMAIN` after changing an app's settings by hand.

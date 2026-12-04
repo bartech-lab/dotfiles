@@ -215,6 +215,7 @@ macos-app-settings apply    # Write config/macos-apps/<domain>.plist into each a
 macos-app-settings export eu.exelban.Stats  # Save an app's current settings; read the kept keys before committing
 macos-debloat [--yes]       # Delete optional Apple apps, turn off Siri, Tips, Game Center (sudo)
 macos-disable-notification-sounds [--dry-run] [--verbose] [--exclude "App Name"]
+macos-disable-notification-center [--dry-run] [--verbose] [--exclude "App Name"]
 ```
 
 **Changes:**
@@ -348,6 +349,16 @@ Options:
 - `--verbose` - print per-app progress, including already-off entries
 - `--exclude "App Name"` - skip an exact app name as shown in Notifications; repeat as needed
 - `--list` - print discovered notification entries and exit
+- `--target center` - turn off `Show in Notification Center` instead of the sound
+
+### macos-disable-notification-center
+
+Turn off `Show in Notification Center` for every app, so no notification stays there. Banners still appear. It runs `macos-disable-notification-sounds --target center` and takes the same options.
+
+```bash
+macos-disable-notification-center
+macos-disable-notification-center --dry-run --verbose
+```
 
 Behavior:
 - Opens the Notifications pane automatically and walks each app entry
