@@ -365,6 +365,37 @@ fi
 echo ""
 
 # ============================================================================
+# Calendar refresh (macOS)
+# ============================================================================
+
+# Google does not push changes to Calendar.app, so each CalDAV account polls.
+# macOS has no default for new accounts: each one is set by hand to 1 minute.
+if [[ "$DOTFILES_OS" == "macos" ]]; then
+    echo "Calendar Refresh:"
+    rows=$(sqlite3 -readonly ~/Library/Accounts/Accounts4.sqlite \
+        "select coalesce(par.ZACCOUNTDESCRIPTION, par.ZUSERNAME, a.ZACCOUNTDESCRIPTION), hex(p.ZVALUE)
+         from ZACCOUNTPROPERTY p join ZACCOUNT a on p.ZOWNER = a.Z_PK
+         left join ZACCOUNT par on a.ZPARENTACCOUNT = par.Z_PK
+         where p.ZKEY = 'kCalDAVRefreshIntervalKey';" 2>/dev/null)
+    sqlite_rc=$?
+    slow=$(print -r -- "$rows" | python3 -I -c '
+import binascii, plistlib, sys
+for line in filter(str.strip, sys.stdin):
+    name, value = line.rstrip("\n").rsplit("|", 1)
+    seconds = plistlib.loads(binascii.unhexlify(value))["$objects"][1]
+    if seconds != 60:
+        print(f"{name} ({seconds} s)")')
+    if [[ $sqlite_rc -ne 0 ]]; then
+        warn "Could not read calendar accounts (terminal may need Full Disk Access)"
+    elif [[ -n "$slow" ]]; then
+        warn "Calendar accounts not refreshing every minute: ${slow//$'\n'/, } (Calendar > Settings > Accounts > Refresh Calendars)"
+    else
+        pass "All calendar accounts refresh every minute"
+    fi
+    echo ""
+fi
+
+# ============================================================================
 # Summary
 # ============================================================================
 
