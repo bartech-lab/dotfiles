@@ -3,6 +3,7 @@
 set -euo pipefail
 
 typeset -a excludes=()
+typeset -a onlys=()
 dry_run=false
 verbose=false
 list_only=false
@@ -13,22 +14,23 @@ usage() {
 Usage: macos-disable-notification-sounds.sh [options]
 
 Disable macOS notification sounds for every app listed in System Settings.
-With --target center, hide every app's notifications from Notification Center instead.
+With --target allow, turn the app's notifications off instead.
 
 Options:
   --target <name>      sound (default): Play sound for notification
-                       center: Show in Notification Center
+                       allow: Allow notifications (turns the app's notifications off)
   --dry-run            Show what would change without modifying settings
   --verbose            Print per-app progress details
   --list               List discovered notification entries and exit
   --exclude <app>      Skip an exact app name shown in Notifications
+  --only <app>         Change only this exact app name; repeat as needed
   --help, -h           Show this help message
 
 Examples:
   macos-disable-notification-sounds.sh
   macos-disable-notification-sounds.sh --dry-run --verbose
   macos-disable-notification-sounds.sh --exclude "Microsoft Defender"
-  macos-disable-notification-sounds.sh --target center
+  macos-disable-notification-sounds.sh --target allow --only Tips
 EOF
 }
 
@@ -45,12 +47,21 @@ while (( $# > 0 )); do
             ;;
         --target)
             shift
-            if [[ "${1:-}" != (sound|center) ]]; then
-                print -u2 "--target takes sound or center"
+            if [[ "${1:-}" != (sound|allow) ]]; then
+                print -u2 "--target takes sound or allow"
                 usage
                 exit 1
             fi
             target="$1"
+            ;;
+        --only)
+            shift
+            if (( $# == 0 )); then
+                print -u2 "Missing value for --only"
+                usage
+                exit 1
+            fi
+            onlys+=("$1")
             ;;
         --exclude)
             shift
@@ -79,6 +90,8 @@ trap 'rm -rf "$tmp_dir"' EXIT
 
 exclude_file="$tmp_dir/excludes.txt"
 printf '%s\n' "${excludes[@]}" > "$exclude_file"
+only_file="$tmp_dir/only.txt"
+printf '%s\n' "${onlys[@]}" > "$only_file"
 
 swift_file="$tmp_dir/notification_sounds.swift"
 cat > "$swift_file" <<'SWIFT'
@@ -135,6 +148,7 @@ func normalizeName(_ string: String) -> String {
 }
 
 let excludedNames = loadExcludedNames(from: excludePath)
+let onlyNames = loadExcludedNames(from: env["DOTFILES_NOTIFICATION_ONLY_FILE"] ?? "")
 
 func attr(_ element: AXUIElement, _ name: String) -> AnyObject? {
     var value: CFTypeRef?
@@ -286,8 +300,9 @@ func soundCheckbox(in detailArea: AXUIElement) -> AXUIElement? {
 }
 
 func targetCheckbox(in detailArea: AXUIElement) -> AXUIElement? {
-    if target == "center" {
-        return descendants(of: detailArea).first { role(of: $0) == "AXCheckBox" && detail(of: $0) == "Notification Center" }
+    if target == "allow" {
+        // The first checkbox has no description: "Allow notifications".
+        return descendants(of: detailArea).first { role(of: $0) == "AXCheckBox" && detail(of: $0).isEmpty }
     }
     return soundCheckbox(in: detailArea)
 }
@@ -309,14 +324,14 @@ func process(entries: [Entry]) throws -> Counts {
         let appName = baseAppName(from: entry.label)
         let normalizedName = normalizeName(appName)
 
-        if excludedNames.contains(normalizedName) {
+        if excludedNames.contains(normalizedName) || (!onlyNames.isEmpty && !onlyNames.contains(normalizedName)) {
             counts.skippedExcluded += 1
             log("skip excluded: \(appName)")
             continue
         }
 
         // The overview label lists what is on ("Badges, Sounds, Desktop") or says "Off";
-        // it never mentions Notification Center, so that target opens every app.
+        // "allow" opens every app that is not Off.
         if entry.label.hasSuffix(", Off") || (target == "sound" && !entry.label.contains("Sounds")) {
             counts.alreadyOff += 1
             log("already off: \(appName)")
@@ -432,4 +447,5 @@ DOTFILES_NOTIFICATION_VERBOSE=$([[ "$verbose" == true ]] && printf '1' || printf
 DOTFILES_NOTIFICATION_LIST_ONLY=$([[ "$list_only" == true ]] && printf '1' || printf '0') \
 DOTFILES_NOTIFICATION_EXCLUDE_FILE="$exclude_file" \
 DOTFILES_NOTIFICATION_TARGET="$target" \
+DOTFILES_NOTIFICATION_ONLY_FILE="$only_file" \
 /usr/bin/swift "$swift_file"

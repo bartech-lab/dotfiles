@@ -902,7 +902,8 @@ PY
         echo "  → Would run: macos-defaults, macos-dock, macos-sidebar, macos-login-items, macos-debloat --yes"
         python3 "$DOTFILES_DIR/scripts/macos-app-settings.py" apply --dry-run || true
         echo "  → Would set default apps from config/utiluti/types.plist"
-        echo "  → Would run: macos-disable-notification-sounds, macos-disable-notification-center"
+        echo "  → Would run: macos-disable-notification-sounds, Tips notifications off"
+        echo "  → Would run: macos-disable-notification-center"
     else
         python3 "$DOTFILES_DIR/scripts/macos-app-settings.py" apply || true
         # Text and code files open in CotEditor. macOS asks once to confirm a few
@@ -916,9 +917,12 @@ PY
         # System Settings, so the terminal needs Accessibility access first.
         zsh "$DOTFILES_DIR/scripts/macos-disable-notification-sounds.sh" \
             || echo "⚠️  Notification sounds not turned off; give the terminal Accessibility access, then rerun: macos-disable-notification-sounds" >&2
-        # Nothing kept in Notification Center for any app, by the same clicks.
-        zsh "$DOTFILES_DIR/scripts/macos-disable-notification-sounds.sh" --target center \
-            || echo "⚠️  Notification Center not turned off; give the terminal Accessibility access, then rerun: macos-disable-notification-center" >&2
+        zsh "$DOTFILES_DIR/scripts/macos-disable-notification-sounds.sh" --target allow --only Tips \
+            || echo "⚠️  Tips notifications not turned off; rerun: macos-disable-notification-sounds --target allow --only Tips" >&2
+        # Nothing kept in Notification Center for any app. Each interactive shell
+        # repeats this for apps installed later (60-macos.zsh).
+        "$DOTFILES_DIR/scripts/bin/notification-center-off" \
+            || echo "⚠️  Notification Center not turned off; rerun: macos-disable-notification-center" >&2
     fi
 fi
 

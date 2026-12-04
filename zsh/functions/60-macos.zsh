@@ -1166,9 +1166,21 @@ macos-disable-notification-sounds() {
 }
 
 # Hide every app's notifications from Notification Center (banners still show).
-# Same script and options as macos-disable-notification-sounds.
+# Each interactive shell does this on its own, below.
 macos-disable-notification-center() {
-    macos-disable-notification-sounds --target center "$@"
+    "${DOTFILES_DIR:-$HOME/dotfiles}/scripts/bin/notification-center-off" "$@"
+}
+
+# Keep apps installed since the last check out of Notification Center. Runs in the
+# background, and only when the notification settings file changed after the stamp.
+# Not a launch agent: macOS gives background jobs an empty file without Full Disk Access.
+() {
+    local prefs="$HOME/Library/Group Containers/group.com.apple.usernoted/Library/Preferences/group.com.apple.usernoted.plist"
+    local stamp="$HOME/.local/state/notification-center-off/checked"
+    [[ -o interactive && -f "$prefs" ]] || return 0
+    [[ ! -e "$stamp" || "$prefs" -nt "$stamp" ]] || return 0
+    "${DOTFILES_DIR:-$HOME/dotfiles}/scripts/bin/notification-center-off" --stamp "$stamp" \
+        >>! "$HOME/Library/Logs/notification-center-off.log" 2>&1 &!
 }
 
 

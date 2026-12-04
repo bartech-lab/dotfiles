@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Keep every app's notifications out of Notification Center (macOS 26).
+
+Sets bit 0 of each app's "flags" in the usernoted preferences, which is the
+"Show in Notification Center" switch turned off (checked against System
+Settings). Restarts usernoted only when something changed, so a run with
+nothing to do touches nothing. Every interactive macOS shell starts it in the
+background when the file changed since the last run (60-macos.zsh), which is
+what happens when a new app registers for notifications. A launch agent cannot
+do it: macOS hands a background job an empty file unless it has Full Disk Access.
+
+  notification-center-off              apply
+  notification-center-off --check      exit 1 if any app still shows there
+  notification-center-off --stamp F    touch F after the run (the shell trigger)
+  notification-center-off --file F     apply to a plist file only (tests)
+"""
+import argparse
+import fcntl
+import os
+import plistlib
+import subprocess
+import sys
+import time
+
+DOMAIN = os.path.expanduser(
+    "~/Library/Group Containers/group.com.apple.usernoted/Library/Preferences/group.com.apple.usernoted"
+)
+HIDDEN_FROM_CENTER = 1
+# usernoted puts these back on every restart, so changing them would restart it
+# again from every new shell. com.apple.iChat is the Messages background service.
+RESET_BY_USERNOTED = {"com.apple.iChat"}
+
+
+def hide_all(prefs):
+    """Set the bit on every app; return the bundle ids that changed."""
+    changed = []
+    for app in prefs.get("apps", []):
+        flags = app.get("flags", 0)
+        if not flags & HIDDEN_FROM_CENTER and app.get("bundle-id") not in RESET_BY_USERNOTED:
+            app["flags"] = flags | HIDDEN_FROM_CENTER
+            changed.append(app.get("bundle-id", "?"))
+    return changed
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Keep every app out of Notification Center.")
+    parser.add_argument("--check", action="store_true", help="report only; exit 1 if any app still shows there")
+    parser.add_argument("--file", help="read and write this plist file instead of the live settings")
+    parser.add_argument("--stamp", help="touch this file after the run; its folder also holds the lock")
+    args = parser.parse_args()
+
+    if args.stamp:
+        os.makedirs(os.path.dirname(args.stamp), exist_ok=True)
+        lock = open(args.stamp + ".lock", "w")
+        try:
+            # Shells that open together: one run is enough.
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+    status = run(args)
+    if args.stamp and status == 0:
+        with open(args.stamp, "a"):
+            os.utime(args.stamp)
+    return status
+
+
+def run(args):
+
+    if args.file:
+        with open(args.file, "rb") as f:
+            prefs = plistlib.load(f)
+    else:
+        raw = subprocess.run(["defaults", "export", DOMAIN, "-"], capture_output=True, check=True).stdout
+        prefs = plistlib.loads(raw)
+
+    if not prefs.get("apps"):
+        # macOS hands an empty domain, not an error, to a process without access
+        # to the container (a launch agent, some ssh sessions). Nothing to do then.
+        if args.check:
+            print("No apps found in the notification settings; this process cannot read them.", file=sys.stderr)
+            return 2
+        return 0
+    changed = hide_all(prefs)
+    stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+    if not changed:
+        if args.check:
+            print("All apps are kept out of Notification Center.")
+        return 0
+    if args.check:
+        print("Still shown in Notification Center: " + ", ".join(changed))
+        return 1
+
+    data = plistlib.dumps(prefs, fmt=plistlib.FMT_BINARY)
+    if args.file:
+        with open(args.file, "wb") as f:
+            f.write(data)
+    else:
+        subprocess.run(["defaults", "import", DOMAIN, "-"], input=data, check=True)
+        # usernoted keeps its own copy; it rereads the file when restarted.
+        subprocess.run(["killall", "usernoted"], check=False)
+    print(f"{stamp} hid from Notification Center: " + ", ".join(changed))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
