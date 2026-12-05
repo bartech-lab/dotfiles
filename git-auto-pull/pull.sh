@@ -63,6 +63,34 @@ notify_divergence() {
     fi
 }
 
+# An app that writes through a symlink (KDE autostart, for one) leaves
+# ~/dotfiles dirty, and the fast-forward above carries on around it. Alert once
+# per changed-file set after DIRTY_ALERT_AFTER seconds; a clean tree clears it.
+check_dotfiles_dirty() {
+    local repo="$HOME/dotfiles" state="$CONFIG_DIR/dotfiles-dirty"
+    local ops_bin="${OPS_BIN:-$HOME/.agents/ops/bin/ops}" status now since notified sum files count
+    [[ -d "$repo/.git" ]] || return 0
+    status=$(git -C "$repo" status --porcelain 2>/dev/null) || return 0
+    if [[ -z "$status" ]]; then
+        rm -f "$state"
+        return 0
+    fi
+    now=$(date +%s)
+    [[ -f "$state" ]] || printf '%s new\n' "$now" > "$state"
+    read -r since notified < "$state"
+    (( now - since >= ${DIRTY_ALERT_AFTER:-7200} )) || return 0
+    sum=$(printf '%s' "$status" | cksum | cut -d' ' -f1)
+    [[ "$notified" == "$sum" ]] && return 0
+    [[ -x "$ops_bin" ]] || return 0
+    count=$(printf '%s\n' "$status" | wc -l | tr -d ' ')
+    files=$(printf '%s\n' "$status" | cut -c4- | head -3 | paste -sd' ' -)
+    if "$ops_bin" notify "git-auto-pull: dotfiles has uncommitted changes" \
+        "$count file(s) uncommitted for $(( (now - since) / 3600 )) h on $(hostname -s): $files. Commit and push, or revert: git -C $repo status" >/dev/null 2>&1; then
+        printf '%s %s\n' "$since" "$sum" > "$state"
+        log_error "Dirty dotfiles alerted: $files"
+    fi
+}
+
 timestamp() {
     date '+%Y-%m-%d %H:%M:%S'
 }
@@ -382,6 +410,8 @@ done
 if (( failed_count > 0 )); then
     run_status=1
 fi
+
+check_dotfiles_dirty
 
 log_info "Completed git auto-pull: repositories=$completed_count/$repo_count setup_failures=$setup_failures repo_failures=$failed_count unreachable_skips=$unreachable_skips status=$run_status"
 exit "$run_status"

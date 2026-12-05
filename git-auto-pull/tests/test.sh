@@ -188,6 +188,22 @@ for n in 1 2 3 4 5 6 7 8; do
     assert_eq 1 "$(grep -c "race-repo-$n diverged" "$ALERTS")" "race-repo-$n must alert exactly once when several repos diverge in the same run"
 done
 rm -rf "$TEST_HOME"/Projects/race-repo-*
+
+# A dirty ~/dotfiles alerts once after DIRTY_ALERT_AFTER seconds, and the state resets when it is clean again.
+DOT="$TEST_HOME/dotfiles"
+git clone --quiet "$REMOTE" "$DOT"
+: > "$ALERTS"
+printf 'x\n' > "$DOT/app-wrote-this.txt"
+DIRTY_ALERT_AFTER=3600 run_pull || true
+assert_eq 0 "$(grep -c 'uncommitted' "$ALERTS" || true)" 'a dirty dotfiles tree alerted before the grace period'
+DIRTY_ALERT_AFTER=0 run_pull || true
+DIRTY_ALERT_AFTER=0 run_pull || true
+assert_eq 1 "$(grep -c 'dotfiles has uncommitted changes' "$ALERTS")" 'a dirty dotfiles tree must alert exactly once'
+assert_contains "$ALERTS" 'app-wrote-this.txt' 'the dirty alert must name the changed file'
+rm "$DOT/app-wrote-this.txt"
+run_pull || true
+[[ ! -e "$LOG_DIR/dotfiles-dirty" ]] || fail 'a clean dotfiles tree must clear the dirty state'
+rm -rf "$DOT"
 unset OPS_BIN
 
 assert_not_contains "$LOG_FILE" "Updated $DIVERGED_REPO (main)" \
