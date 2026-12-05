@@ -1,0 +1,33 @@
+#!/bin/bash
+# LaunchAgent com.bartech.openasar-watch (daily, macOS): notifies once when a new
+# OpenAsar nightly is published. OpenAsar does not run on Discord's macOS launcher
+# (see docs/discord-openasar.md), so a new build is the cue to test it there.
+# It never patches Discord.
+set -u
+
+API=https://api.github.com/repos/GooseMod/OpenAsar/releases/tags/nightly
+STATE_DIR="${OPENASAR_WATCH_STATE:-$HOME/.local/state/openasar-watch}"
+SEEN="$STATE_DIR/last-seen"
+OPS="${OPS_BIN:-$HOME/.local/bin/ops}"
+JOB_STATUS="${JOB_STATUS_BIN:-$HOME/.local/bin/job-status}"
+
+status() {
+    [ -x "$JOB_STATUS" ] || return 0
+    "$JOB_STATUS" "$@"
+}
+
+published=$(curl -fsS -m 30 "$API" | sed -n 's/.*"published_at": *"\([^"]*\)".*/\1/p' | head -n 1)
+if [ -z "$published" ]; then
+    status fail openasar-watch "could not read the OpenAsar nightly date" --max-age 50
+    exit 1
+fi
+
+mkdir -p "$STATE_DIR"
+if [ -f "$SEEN" ] && [ "$(cat "$SEEN")" != "$published" ]; then
+    if ! "$OPS" notify "OpenAsar" "New OpenAsar build ($published). Ask an agent to test it on Discord for Mac."; then
+        status fail openasar-watch "notify failed" --max-age 50
+        exit 1
+    fi
+fi
+printf '%s\n' "$published" > "$SEEN"
+status ok openasar-watch --max-age 50

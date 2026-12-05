@@ -255,6 +255,52 @@ test_patch_no_installs() {
 
 # ---- discord-check ----
 
+run_watch() {
+    OPENASAR_WATCH_STATE="$T/watch" OPS_BIN="$T/ops" JOB_STATUS_BIN="$T/no-job-status" \
+        CURL_LOG="$CURL_LOG" CURL_CONTENT_FILE="$CURL_CONTENT_FILE" CURL_FAIL_FLAG="$CURL_FAIL_FLAG" \
+        PATH="$MOCK_BIN:/usr/bin:/bin" "$OPENASAR_DIR/../openasar-watch" >/dev/null 2>&1
+}
+
+watch_case() {
+    new_case
+    printf '#!/bin/bash\necho "$*" >> "%s/ops.log"\n[[ -f "%s/ops-fail" ]] && exit 1\nexit 0\n' "$T" "$T" > "$T/ops"
+    chmod +x "$T/ops"
+}
+
+set_nightly() { printf '{\n  "tag_name": "nightly",\n  "published_at": "%s",\n  "assets": []\n}\n' "$1" > "$CURL_CONTENT_FILE"; }
+notify_count() { [[ -f "$T/ops.log" ]] && wc -l < "$T/ops.log" | tr -d ' ' || echo 0; }
+
+test_watch_notifies_once_per_new_build() {
+    watch_case
+    set_nightly 2026-07-24T02:01:15Z
+    run_watch || fail "first watch run failed"
+    assert_eq "$(notify_count)" 0 "first run only records the current build"
+    run_watch || fail "unchanged watch run failed"
+    assert_eq "$(notify_count)" 0 "unchanged build does not notify"
+    set_nightly 2027-01-10T00:00:00Z
+    run_watch || fail "new-build watch run failed"
+    assert_eq "$(notify_count)" 1 "new build notifies"
+    assert_has "$(cat "$T/ops.log")" "2027-01-10T00:00:00Z" "notification names the build date"
+    run_watch || fail "repeat watch run failed"
+    assert_eq "$(notify_count)" 1 "the same new build notifies only once"
+}
+
+test_watch_failures_keep_state() {
+    watch_case
+    set_nightly 2026-07-24T02:01:15Z
+    run_watch || fail "first watch run failed"
+    touch "$CURL_FAIL_FLAG"
+    local rc=0; run_watch || rc=$?
+    assert_nonzero "$rc" "API failure exits non-zero"
+    assert_file_eq "$T/watch/last-seen" 2026-07-24T02:01:15Z "API failure keeps the recorded build"
+    rm -f "$CURL_FAIL_FLAG"
+    set_nightly 2027-01-10T00:00:00Z
+    touch "$T/ops-fail"
+    rc=0; run_watch || rc=$?
+    assert_nonzero "$rc" "notify failure exits non-zero"
+    assert_file_eq "$T/watch/last-seen" 2026-07-24T02:01:15Z "notify failure keeps the old build so the next run retries"
+}
+
 test_apply_refuses_macos_launcher() {
     [[ "$(uname -s)" == Darwin ]] || return 0
     new_case
@@ -375,6 +421,8 @@ test_check_no_symlink_no_link_line() {
 }
 
 tests=(
+    test_watch_notifies_once_per_new_build
+    test_watch_failures_keep_state
     test_apply_refuses_macos_launcher
     test_patch_download_and_patch
     test_patch_validation_accepts_any_case

@@ -284,9 +284,10 @@ com.bartech.safari-webdriver
 com.bartech.diag-report-cleanup
 com.bartech.ad-identifier-off
 com.bartech.siri-suggestions-off
+com.bartech.openasar-watch
 HEARTBEATCONF
     else
-        for label in com.bartech.chrome-share-extensions com.bartech.mic-camera-defaults com.bartech.safari-webdriver com.bartech.diag-report-cleanup com.bartech.ad-identifier-off com.bartech.siri-suggestions-off; do
+        for label in com.bartech.chrome-share-extensions com.bartech.mic-camera-defaults com.bartech.safari-webdriver com.bartech.diag-report-cleanup com.bartech.ad-identifier-off com.bartech.siri-suggestions-off com.bartech.openasar-watch; do
             grep -qx "$label" ~/.config/launchd-heartbeat/monitored-labels.conf \
                 || echo "$label" >> ~/.config/launchd-heartbeat/monitored-labels.conf
         done
@@ -306,6 +307,8 @@ ensure_launchagent_plist "com.bartech.diag-report-cleanup" "$DOTFILES_DIR/script
 ensure_launchagent_plist "com.bartech.ad-identifier-off" "$DOTFILES_DIR/scripts/ad-identifier-off" 300
 # Siri Suggestions off for apps installed after macos-defaults (scripts/siri-suggestions-off)
 ensure_launchagent_plist "com.bartech.siri-suggestions-off" "$DOTFILES_DIR/scripts/siri-suggestions-off" 3600
+# Daily: notify when a new OpenAsar nightly is out, to retest it on Discord's macOS launcher (discord/openasar/openasar-watch)
+ensure_launchagent_plist "com.bartech.openasar-watch" "$DOTFILES_DIR/discord/openasar/openasar-watch" 86400
 
 # Default mic mode and camera effects for every app (macOS only; see mic-camera-defaults/README.md)
 if [[ "$DOTFILES_OS" == macos ]]; then

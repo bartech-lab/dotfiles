@@ -6,6 +6,8 @@ Intentionally **not** part of `install.sh`.
 
 **macOS: unsupported since Discord's December 2026 launcher.** `/Applications/Discord.app` is now a small launcher (it holds `launcher.conf`, no `app.asar`) that runs the real app from `~/Library/Application Support/discord/app-*`. OpenAsar nightly exits at startup there, and a patched bundle trips a Privacy & Security prompt. `discord-openasar-apply` refuses that layout and changes nothing. Linux is unaffected.
 
+The LaunchAgent `com.bartech.openasar-watch` (`discord/openasar/openasar-watch`, daily) sends an `ops notify` alert once per new OpenAsar nightly. It never patches Discord. On that alert, test the build against the launcher layout before lifting the guard. Its health record is `~/.local/state/jobs/openasar-watch.status`.
+
 ## What it is
 
 - **`apply-openasar.sh`** — Downloads latest OpenAsar nightly, backs up current stock asar, applies OpenAsar + theme CSS, runs a 6-second smoke test, and auto-recovers if Discord crashes.
