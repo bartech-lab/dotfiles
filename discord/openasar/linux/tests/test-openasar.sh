@@ -255,6 +255,19 @@ test_patch_no_installs() {
 
 # ---- discord-check ----
 
+test_apply_refuses_macos_launcher() {
+    [[ "$(uname -s)" == Darwin ]] || return 0
+    new_case
+    local app="$T/Discord.app"
+    mkdir -p "$app/Contents/Resources"
+    : > "$app/Contents/Resources/launcher.conf"
+    local out rc=0
+    out=$(DISCORD_APP_PATH="$app" CURL_LOG="$CURL_LOG" PATH="$MOCK_BIN:$PATH" "$OPENASAR_DIR/../apply-openasar.sh" --yes 2>&1) || rc=$?
+    assert_nonzero "$rc" "apply must refuse the new macOS launcher"
+    assert_has "$out" "new macOS launcher" "refusal names the reason"
+    assert_no_curl "apply must not download on the new macOS launcher"
+}
+
 test_check_no_install() {
     new_case
     run_prog discord-check
@@ -362,6 +375,7 @@ test_check_no_symlink_no_link_line() {
 }
 
 tests=(
+    test_apply_refuses_macos_launcher
     test_patch_download_and_patch
     test_patch_validation_accepts_any_case
     test_patch_bad_download_keeps_cache

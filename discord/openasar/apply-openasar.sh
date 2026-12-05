@@ -97,6 +97,13 @@ if [ ! -d "$DISCORD_APP" ]; then
   fatal "Discord not found at $DISCORD_APP"
 fi
 
+# Discord's macOS launcher (Discord.app holds launcher.conf and no app.asar) runs
+# the real app from ~/Library/Application Support/discord/app-*. OpenAsar nightly
+# exits at startup there, and the patched bundle trips a Privacy & Security prompt.
+if [[ "$OS" == macos && -f "$DISCORD_APP/Contents/Resources/launcher.conf" ]]; then
+  fatal "This Discord uses the new macOS launcher, which OpenAsar does not support. Nothing was changed."
+fi
+
 if [ ! -f "$THEME_CSS" ]; then
   fatal "Theme CSS not found at $THEME_CSS"
 fi
