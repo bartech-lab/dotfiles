@@ -80,7 +80,7 @@ starts only those, in reverse order. A reboot clears the state; the units autost
 
 - `bonsai.service` (llama-server: about 12 GB VRAM, 20 GB RAM). `bonsai-cc-proxy.service`
   keeps running and answers every request with HTTP 503 and a `game_mode` error naming the
-  start time, so agents on both machines see why Bonsai is down. `bonsai.sh` then falls back
+  start time, so agents on both machines see why Bonsai is down. `reader` then falls back
   to OpenRouter.
 - `docker.socket`, `docker.service`, through `sudo -n`. Without a passwordless rule they are
   reported as not stopped; `sudoers.example` holds a narrow rule.
