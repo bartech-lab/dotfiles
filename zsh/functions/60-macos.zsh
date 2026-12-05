@@ -299,12 +299,15 @@ macos-defaults() {
     defaults write com.apple.screencapture location -string "${HOME}/Downloads"
     defaults write com.apple.screencapture target -string "file"
 
-    # Cmd+Shift+4 copies the selected area to the clipboard (hotkey 31);
-    # Ctrl+Cmd+Shift+4 now saves it as a file (hotkey 30). Parameters: '4', key code 21, modifiers.
-    local hk_id hk_mods
-    for hk_id hk_mods in 30 1441792 31 1179648; do
+    # Cmd+Shift+3 (whole screen, hotkey 29) and Cmd+Shift+4 (selected area, hotkey 31)
+    # copy to the clipboard; with Ctrl added (hotkeys 28, 30) they save a file.
+    # Parameters: character, key code, modifiers (Cmd+Shift 1179648, Ctrl+Cmd+Shift 1441792).
+    local hk_id hk_char hk_code hk_mods
+    for hk_id hk_char hk_code hk_mods in \
+        28 51 20 1441792  29 51 20 1179648 \
+        30 52 21 1441792  31 52 21 1179648; do
         defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add "$hk_id" \
-            "<dict><key>enabled</key><true/><key>value</key><dict><key>type</key><string>standard</string><key>parameters</key><array><integer>52</integer><integer>21</integer><integer>${hk_mods}</integer></array></dict></dict>"
+            "<dict><key>enabled</key><true/><key>value</key><dict><key>type</key><string>standard</string><key>parameters</key><array><integer>${hk_char}</integer><integer>${hk_code}</integer><integer>${hk_mods}</integer></array></dict></dict>"
     done
     /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
 

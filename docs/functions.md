@@ -248,7 +248,7 @@ macos-disable-notification-center [--check]
 - No .DS_Store files on network or USB volumes
 
 #### Screenshots & Screen Recording
-- **⌘⇧4**: Selected area goes to the clipboard (⌘V to paste); ⌃⌘⇧4 saves it to ~/Downloads
+- **⌘⇧3 / ⌘⇧4**: Whole screen / selected area goes to the clipboard (⌘V to paste); with ⌃ added it saves to ~/Downloads
 - **⌘⇧5**: Screen recordings and screenshots save to ~/Downloads
 - PNG format (better quality)
 - No window shadow
