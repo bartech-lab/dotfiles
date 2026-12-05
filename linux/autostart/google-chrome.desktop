@@ -1,8 +1,9 @@
 [Desktop Entry]
-Type=Application
-Name=Google Chrome
 Comment=Autostart via chrome-launch (open-file limit); flags come from ~/.config/chrome-flags.conf
 Exec=/home/bartech/.local/bin/chrome-launch
+Hidden=true
 Icon=google-chrome
+Name=Google Chrome
 Terminal=false
+Type=Application
 X-GNOME-Autostart-enabled=true
