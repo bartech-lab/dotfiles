@@ -773,6 +773,8 @@ class Sessions(unittest.TestCase):
         started = [['append', L('[STARTUP] Game Start')]]
         S['noframes_missing'] = Sim(cls.tmp, 'nfm', game + started + [['sleep', 1.5], ['rmproc', pid]])
         S['noframes_zero'] = Sim(cls.tmp, 'nfz', game + started + [['sleep', 1.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(0)], ['rmproc', pid]])
+        # MangoHud logged, but the player quit before a minimum session's worth of frames.
+        S['fewframes'] = Sim(cls.tmp, 'ff', game + started + [['sleep', 1.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(3)], ['rmproc', pid]])
         # After a patch the game can sit for the whole session without ever logging its start.
         S['stuck'] = Sim(cls.tmp, 'stuck', game + [['append', L('Started patching (1 free bytes available)')],
                                                    ['sleep', 1.5], ['rmproc', pid]])
@@ -889,6 +891,12 @@ class Sessions(unittest.TestCase):
                 self.assertEqual(s.meta()['status'], 'no-frames')
                 alerts = [n for n in s.prio4() if any('mangohud' in a.lower() for a in n)]
                 self.assertEqual(len(alerts), 1, s.notes())
+
+    def test_few_logged_frames_count_as_short_not_missing_log(self):
+        s = self.S['fewframes']
+        self.assertEqual(s.rc, 0, s.err)
+        self.assertEqual(s.meta()['status'], 'short')
+        self.assertFalse(any('mangohud' in ' '.join(n).lower() for n in s.notes()), s.notes())
 
     def test_game_that_never_started_is_not_blamed_on_mangohud(self):
         s = self.S['stuck']

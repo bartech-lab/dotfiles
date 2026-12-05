@@ -616,9 +616,9 @@ def record(launch):
     meta['frame_seconds'] = round(sum(f[1] for f in frames), 1)
     played = ended - meta['game_start']
     note = None
-    if played < MIN_SECONDS:
+    if played < MIN_SECONDS or 0 < meta['frames'] and meta['frame_seconds'] < MIN_SECONDS:
         meta['status'] = 'short'
-        note = (f'Session lasted {played:.0f} s: too short to measure.', 2)
+        note = (f'Session lasted {played:.0f} s ({meta["frame_seconds"]:.0f} s in game): too short to measure.', 2)
     elif meta['frame_seconds'] < MIN_SECONDS and 'start' not in kinds:
         meta['status'] = 'not-started'
         note = ('Session was not measured: the game never finished starting (stuck at the patch or launch step). '
