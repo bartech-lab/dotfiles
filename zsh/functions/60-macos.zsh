@@ -294,9 +294,19 @@ macos-defaults() {
     # SCREENSHOT SETTINGS
     # ============================================
     
-    # Screenshots: copy to the clipboard; screen recordings still save to Downloads
+    # Captures save to Downloads. target stays "file": "clipboard" would also
+    # catch Cmd+Shift+5 recordings, which must land in Downloads.
     defaults write com.apple.screencapture location -string "${HOME}/Downloads"
-    defaults write com.apple.screencapture target -string "clipboard"
+    defaults write com.apple.screencapture target -string "file"
+
+    # Cmd+Shift+4 copies the selected area to the clipboard (hotkey 31);
+    # Ctrl+Cmd+Shift+4 now saves it as a file (hotkey 30). Parameters: '4', key code 21, modifiers.
+    local hk_id hk_mods
+    for hk_id hk_mods in 30 1441792 31 1179648; do
+        defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add "$hk_id" \
+            "<dict><key>enabled</key><true/><key>value</key><dict><key>type</key><string>standard</string><key>parameters</key><array><integer>52</integer><integer>21</integer><integer>${hk_mods}</integer></array></dict></dict>"
+    done
+    /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
 
     # Screenshots: disable shadow around windows
     defaults write com.apple.screencapture disable-shadow -bool true
