@@ -1,7 +1,5 @@
 [Unit]
 Description=Ternary Bonsai 2 27B (llama-server, PrismML fork)
-After=network-online.target tailscaled.service
-Wants=network-online.target
 
 [Service]
 Type=simple
