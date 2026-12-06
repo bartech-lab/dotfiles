@@ -163,9 +163,9 @@ rc=0
 out=$(HEARTBEAT_PAUSE_FILE="$TEST_ROOT/pause" bash "$SCRIPT_DIR/heartbeat.sh" --status 2>&1) || rc=$?
 [[ $rc -eq 2 ]] || fail "unpaused look-alike names keep the exit at 2: rc=$rc $out"
 [[ $out == *"paused bonsai-http owner=me"* ]] || fail "bonsai-http is paused: $out"
-printf '%s\n' "$out" | grep -Eq '^FAIL bonsai-h ' || fail "bonsai-h is not paused by pause=bonsai-http: $out"
-printf '%s\n' "$out" | grep -Eq '^FAIL bonsai ' || fail "label bonsai is not paused by pause=bonsai-http: $out"
-printf '%s\n' "$out" | grep -Eq '^(ok|FAIL) bonsai-http' && fail "paused bonsai-http is still reported: $out"
+grep -Eq '^FAIL bonsai-h ' <<< "$out" || fail "bonsai-h is not paused by pause=bonsai-http: $out"
+grep -Eq '^FAIL bonsai ' <<< "$out" || fail "label bonsai is not paused by pause=bonsai-http: $out"
+grep -Eq '^(ok|FAIL) bonsai-http' <<< "$out" && fail "paused bonsai-http is still reported: $out"
 rm -f "$TEST_ROOT/pause"
 
 cat > "$MOCK_BIN/systemctl" <<'SH'
