@@ -420,6 +420,9 @@ if (( STATUS_MODE )); then
     exit 0
 fi
 
+# Resend alerts that `ops notify` queued while ntfy was down. Cheap when the queue is empty.
+"${OPS_BIN:-$HOME/.agents/ops/bin/ops}" flush >/dev/null 2>&1 || true
+
 # A log file nobody reads is not a monitor. Surface every problem once.
 NOTIFIED_FILE="$CONFIG_DIR/last-notified"
 previous_problems=$(cat "$NOTIFIED_FILE" 2>/dev/null || true)

@@ -188,8 +188,12 @@ SH
 reset
 printf 'last_failure=1700000000\n' > "$JOB_DIR/bad.status"
 OPS_BIN="$TEST_ROOT/ops" bash "$SCRIPT_DIR/heartbeat.sh" >/dev/null 2>&1 || true
-[[ $(grep -c '^ops ' "$CALLS") -eq 1 ]] || fail "one run notifies once: $(cat "$CALLS" 2>/dev/null)"
+[[ $(grep -c '^ops notify' "$CALLS") -eq 1 ]] || fail "one run notifies once: $(cat "$CALLS" 2>/dev/null)"
 grep -qxF 'ops notify heartbeat Failed or missing: bad (failed) --priority 4' "$CALLS" || fail "ops notify gets --priority 4: $(cat "$CALLS" 2>/dev/null)"
+
+reset
+OPS_BIN="$TEST_ROOT/ops" bash "$SCRIPT_DIR/heartbeat.sh" >/dev/null 2>&1 || true
+grep -qxF 'ops flush' "$CALLS" || fail "a healthy run still resends queued alerts: $(cat "$CALLS" 2>/dev/null)"
 
 reset
 printf 'last_failure=1700000000\n' > "$JOB_DIR/bad.status"
