@@ -12,14 +12,25 @@ fail() {
   exit 1
 }
 
-out="$(timeout 600 ssh -o ConnectTimeout=20 mac '
+read_privmac() {
+  timeout 600 ssh -o ConnectTimeout=20 mac '
   a=$(defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null) || a=unreadable
   echo "adid=$a"
   l=$(/usr/bin/log show --last 25h --style compact \
     --predicate "process == \"SubmitDiagInfo\" AND (eventMessage CONTAINS \"optIn:\" OR eventMessage CONTAINS \"job(s)\" OR eventMessage CONTAINS \"sent request\")" 2>/dev/null) || exit 1
   printf "%s\n" "$l" | grep -E "optIn:|job\(s\)|sent request"
   [ $? -le 1 ]  # grep exits 1 when no daily run fell in the window; that is not a failure
-')" || fail "SSH or log read on privmac failed"
+'
+}
+
+# A catch-up run right after archpc boots starts before the network and tailnet are up
+# (up to 38 s after boot so far). Retry only SSH connection failures (exit 255), for about 2 min.
+for attempt in 1 2 3 4 5 6 7 8; do
+  out="$(read_privmac)" && break
+  rc=$?
+  [ "$rc" = 255 ] && [ "$attempt" -lt 8 ] || fail "SSH or log read on privmac failed (exit $rc)"
+  sleep "${PRIVMAC_SSH_RETRY_DELAY:-15}"
+done
 
 adid="$(sed -n 's/^adid=//p' <<<"$out")"
 optin="$(grep -o -E "optIn: [A-Z]+" <<<"$out" | tail -1 | cut -d' ' -f2)"

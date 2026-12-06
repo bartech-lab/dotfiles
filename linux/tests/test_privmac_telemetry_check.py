@@ -10,6 +10,10 @@ import unittest
 SCRIPT = Path(__file__).resolve().parents[1] / "bin" / "privmac-telemetry-check"
 # ssh "<opts> mac <script>": run the script text locally, with /usr/bin/log pointed at the fake.
 FAKE_SSH = """#!/bin/bash
+echo x >> "$FAKE_SSH_TRIES"
+if [ "$(wc -l < "$FAKE_SSH_TRIES")" -le "${FAKE_SSH_DOWN:-0}" ]; then
+  echo "ssh: connect to host mac port 22: Network is unreachable" >&2; exit 255
+fi
 script="${@: -1}"
 exec bash -c "${script//\\/usr\\/bin\\/log/$FAKE_LOG}"
 """
@@ -41,10 +45,12 @@ class PrivmacTelemetryCheck(unittest.TestCase):
             path.chmod(0o755)
         self.calls = base / "calls.txt"
         self.env = {**os.environ, "HOME": str(base), "PATH": f"{base / 'bin'}:{os.environ['PATH']}",
-                    "OPS": str(base / "ops"), "FAKE_LOG": str(base / "fakelog"), "FAKE_CALLS": str(self.calls)}
+                    "OPS": str(base / "ops"), "FAKE_LOG": str(base / "fakelog"), "FAKE_CALLS": str(self.calls),
+                    "FAKE_SSH_TRIES": str(base / "ssh-tries.txt"), "PRIVMAC_SSH_RETRY_DELAY": "0"}
+        self.tries = base / "ssh-tries.txt"
 
-    def run_check(self, mode="ok", lines=""):
-        env = {**self.env, "FAKE_LOG_MODE": mode, "FAKE_LOG_LINES": lines}
+    def run_check(self, mode="ok", lines="", ssh_down=0):
+        env = {**self.env, "FAKE_LOG_MODE": mode, "FAKE_LOG_LINES": lines, "FAKE_SSH_DOWN": str(ssh_down)}
         r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         calls = self.calls.read_text() if self.calls.exists() else ""
         return r, calls
@@ -54,6 +60,22 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertIn("job-status fail privmac-telemetry-check", calls)
         self.assertNotIn("job-status ok", calls)
+
+    def test_network_still_down_after_boot_is_retried(self):
+        r, calls = self.run_check(lines=CLEAN_LINES, ssh_down=3)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("job-status ok privmac-telemetry-check", calls)
+        self.assertEqual(len(self.tries.read_text().splitlines()), 4)
+
+    def test_privmac_unreachable_fails_after_bounded_retries(self):
+        r, calls = self.run_check(ssh_down=99)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("job-status fail privmac-telemetry-check", calls)
+        self.assertEqual(len(self.tries.read_text().splitlines()), 8)
+
+    def test_log_read_failure_is_not_retried(self):
+        self.run_check(mode="fail")
+        self.assertEqual(len(self.tries.read_text().splitlines()), 1)
 
     def test_no_daily_run_in_window_is_ok(self):
         r, calls = self.run_check()
