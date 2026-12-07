@@ -553,9 +553,8 @@ def compare(all_summaries):
 
 # ---------------------------------------------------------------- what to try next
 
-def candidates(summary, meta, today=None):
+def candidates(summary, meta):
     """Ordered suggestions whose evidence holds now. Nothing here is applied by the tool."""
-    today = today or time.strftime('%Y-%m-%d')
     s, settings, process = summary, meta.get('settings', {}), meta.get('process', {})
     ini = s['chosen']['ini']
     system, causes = s.get('system', {}), s.get('causes', {})
@@ -572,8 +571,6 @@ def candidates(summary, meta, today=None):
 
     add('game-mode', settings.get('game_mode_on') is False, 'Start the game from the desktop icon so game mode frees the graphics memory.',
         'graphics memory warnings', f"only {((settings.get('vram_total_mib') or 0) - (settings.get('vram_used_mib_at_launch') or 0)) / 1024:.1f} GB free at launch")
-    add('afmf', today >= '2026-12-01' and not s['chosen']['afmf'], 'Turn frame generation on: game-quirks afmf lutris:path-of-exile-2',
-        'smoothness as seen, real 1% low, stutters per 10 min (fps numbers double; never compared across)', 'planned first test; baseline is measured without it')
     # Left out: settings that cannot matter here (DXVK with the Vulkan renderer, cache housekeeping, fsync under ntsync).
     ignored = [n for n in settings.get('lutris_ignored_env') or []
                if not (n.startswith(('DXVK_', '__GL_SHADER_DISK_CACHE', 'VK_ICD')) or (n in ('WINEFSYNC', 'WINEESYNC') and process.get('sync') == 'ntsync'))]

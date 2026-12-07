@@ -1026,13 +1026,13 @@ class EndToEnd(SharedTmp):
 
 
 class Candidates(Tmp):
-    def cand(self, today='2026-11-18', *, gpu=40, slow=False, meta=None, ini=None):
+    def cand(self, *, gpu=40, slow=False, meta=None, ini=None):
         kinds = {20: 'slow', 21: 'slow'} if slow else {}
         path = sec_session(self.root, f'c{len(os.listdir(self.root))}', first=7, last=36, kinds=kinds, gpu=gpu,
                            meta=meta, ini=ini, load_off=5.4, load_s=1.0, zone_off=3.0)
         summary = analyze.analyze(str(path))[0]
         mt = json.loads((path / 'meta.json').read_text())
-        return analyze.candidates(summary, mt, today)
+        return analyze.candidates(summary, mt)
 
     def ids(self, items):
         return [c['id'] for c in items]
@@ -1045,7 +1045,7 @@ class Candidates(Tmp):
                 self.assertIn(key, c)
 
     def test_everything_at_once_and_no_pin_suggestion(self):
-        everything = self.cand('2026-12-05', meta={'settings': {'game_mode_on': False,
+        everything = self.cand(meta={'settings': {'game_mode_on': False,
                                                                 'lutris_ignored_env': ['FOO_BAR', 'DXVK_LOG_LEVEL', 'WINEFSYNC']},
                                                    'process': {'proton_version': 'GE-Proton10-27', 'sync': 'ntsync'}})
         self.assertNotIn('pin-proton', self.ids(everything))
@@ -1053,13 +1053,15 @@ class Candidates(Tmp):
         self.assertIn('FOO_BAR', moved)
         self.assertNotIn('DXVK_LOG_LEVEL', moved)      # does nothing with the Vulkan renderer
         self.assertNotIn('WINEFSYNC', moved)           # ntsync is in use
-        self.assertTrue({'afmf', 'ignored-lutris-env', 'fps-cap', 'game-mode', 'proton-ge11'} <= set(self.ids(everything)))
+        self.assertTrue({'ignored-lutris-env', 'fps-cap', 'game-mode', 'proton-ge11'} <= set(self.ids(everything)))
 
-    def test_afmf_waits_for_december_and_only_when_not_loaded(self):
-        self.assertNotIn('afmf', self.ids(self.cand('2026-11-30')))
-        self.assertIn('afmf', self.ids(self.cand('2026-12-01')))
-        self.assertIn('afmf', self.ids(self.cand('2027-01-15')))
-        self.assertNotIn('afmf', self.ids(self.cand('2026-12-05', meta={'process': {'afmf_loaded': True}})))
+    def test_never_suggests_frame_generation(self):
+        # games.conf records AFMF as closing PoE2 before the first frame, so a session without it must not suggest it.
+        items = self.cand(meta={'process': {'afmf_loaded': False}})
+        self.assertTrue(items)
+        for c in items:
+            self.assertNotIn('afmf', (c['id'] + c['change']).lower())
+            self.assertNotIn('frame generation', c['change'].lower())
 
     def test_ignored_lutris_env_names_the_variables(self):
         self.assertNotIn('ignored-lutris-env', self.ids(self.cand()))
@@ -1088,7 +1090,7 @@ class Report(SharedTmp):
         cls.path = build_main(cls.root, 'report-session', load1='A <b>&</b> Test')
         cls.summary, cls.detail = analyze.analyze(str(cls.path))
         cls.meta = json.loads((cls.path / 'meta.json').read_text())
-        cls.suggestions = analyze.candidates(cls.summary, cls.meta, '2026-12-05') + [
+        cls.suggestions = analyze.candidates(cls.summary, cls.meta) + [
             {'id': 'x', 'change': 'Cap at 60 <fps> & test', 'judged_by': 'test', 'evidence': 'none'}]
         cls.out = analyze.report(str(cls.path), cls.summary, cls.detail, analyze.compare([cls.summary]), cls.suggestions)
         cls.page = Path(cls.out).read_text()
