@@ -24,7 +24,10 @@ if args == ["read"]:
 if args[0] == "read" and len(args) == 2:
     keys = json.load(open(os.path.join(root, "domains.json")))[scope + "|" + args[1]]
     print("{"); [print(f"    {k} = {v};") for k, v in keys.items()]; print("}"); sys.exit(0)
-kind, value = json.load(open(os.path.join(root, "values.json")))["|".join([scope, args[1], args[2]])]
+values = json.load(open(os.path.join(root, "values.json")))
+if "|".join([scope, args[1], args[2]]) not in values:
+    sys.stderr.write(f"The domain/default pair of ({args[1]}, {args[2]}) does not exist\n"); sys.exit(1)
+kind, value = values["|".join([scope, args[1], args[2]])]
 print("Type is " + kind if args[0] == "read-type" else value)
 '''
 
@@ -160,6 +163,19 @@ class MacSettingsDiffTest(unittest.TestCase):
         self.assertEqual(self.since_last().stdout.splitlines(), ["defaults write com.apple.dock tilesize -int 48"])
         self.assertEqual(self.since_last("--accept").stdout.strip(), "Baseline saved.")
         self.assertEqual(self.since_last().stdout.strip(), "No setting changed since the baseline.")
+
+    def test_a_domain_defaults_cannot_read_by_name_gets_a_comment_and_the_rest_still_reports(self):
+        before = {'"com.apple.dock"': {"tilesize": "36"}, "LighthouseBitacoraFramework": {"stamp": "1"}}
+        after = {'"com.apple.dock"': {"tilesize": "48"}, "LighthouseBitacoraFramework": {"stamp": "2"}}
+        self.world(before)
+        self.since_last()
+        self.world(after, values={"user|com.apple.dock|tilesize": ["integer", "48"]})
+        result = self.since_last()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "# LighthouseBitacoraFramework stamp: changed, but `defaults` cannot read this domain by name",
+            "defaults write com.apple.dock tilesize -int 48",
+        ])
 
     def prefs(self, *files):
         """files: (relative path under ~/Library/Preferences, age in minutes)."""

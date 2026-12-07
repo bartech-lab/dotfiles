@@ -120,7 +120,10 @@ def line_for(flags, domain, key, removed):
     target = f"{shlex.quote(name)} {shlex.quote(key)}"
     if removed:
         return f"{head} delete {target}"
-    kind = defaults(*flags, "read-type", name, key).strip().removeprefix("Type is ")
+    try:
+        kind = defaults(*flags, "read-type", name, key).strip().removeprefix("Type is ")
+    except RuntimeError:
+        return f"# {name} {key}: changed, but `defaults` cannot read this domain by name"
     if kind not in FLAGS:
         return f"# {name} {key}: {kind} changed; see `{head} read {target}`"
     value = defaults(*flags, "read", name, key).rstrip("\n")
