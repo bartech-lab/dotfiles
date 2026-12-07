@@ -40,7 +40,8 @@ expect_cfg() {
     local label=$1 expected=$2 dir=$3
     shift 3
     local got
-    got=$(run_in "$dir" "$@" | head -n1)
+    got=$(run_in "$dir" "$@")
+    got=${got%%$'\n'*}
     [[ "$got" == "cfg=$expected" ]] || fail "$label: expected cfg=$expected, got $got"
 }
 
@@ -82,13 +83,16 @@ expect_cfg "missing owners file, work folder" "$WORK" "$HOME/Projects/work" pr l
 printf 'acme\n' >"$WORK_CFG/owners"
 
 # An explicit GH_CONFIG_DIR is never changed.
-got=$(cd "$HOME/Projects/work" && GH_CONFIG_DIR="$TEST_ROOT/custom" "$WRAPPER" pr list | head -n1)
+got=$(cd "$HOME/Projects/work" && GH_CONFIG_DIR="$TEST_ROOT/custom" "$WRAPPER" pr list)
+got=${got%%$'\n'*}
 [[ "$got" == "cfg=$TEST_ROOT/custom" ]] || fail "explicit GH_CONFIG_DIR in work folder: got $got"
-got=$(cd "$OUT" && GH_CONFIG_DIR="$TEST_ROOT/custom" "$WRAPPER" pr list -R acme/app | head -n1)
+got=$(cd "$OUT" && GH_CONFIG_DIR="$TEST_ROOT/custom" "$WRAPPER" pr list -R acme/app)
+got=${got%%$'\n'*}
 [[ "$got" == "cfg=$TEST_ROOT/custom" ]] || fail "explicit GH_CONFIG_DIR with work owner: got $got"
 
 # An empty GH_CONFIG_DIR counts as unset.
-got=$(cd "$HOME/Projects/work" && GH_CONFIG_DIR='' "$WRAPPER" pr list | head -n1)
+got=$(cd "$HOME/Projects/work" && GH_CONFIG_DIR='' "$WRAPPER" pr list)
+got=${got%%$'\n'*}
 [[ "$got" == "cfg=$WORK" ]] || fail "empty GH_CONFIG_DIR in work folder: got $got"
 
 # Arguments pass through unchanged, including spaces, empty strings and globs.
