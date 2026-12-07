@@ -346,6 +346,9 @@ while IFS= read -r label; do
         loaded=$((loaded + 1))
         log_info "Label=$label status=$status $details"
         (( STATUS_MODE )) && printf 'ok %s %s %s\n' "$label" "$status" "$details"
+    elif [[ "$status" == failed && -f "$JOBS_DIR/${label%.service}.status" ]]; then
+        # jobrun runs this unit and already alerted, or holds the alert while the unit retries.
+        record_problem "$label" "$status" "$details" "$(job_alert_handled "${label%.service}" && echo 1)"
     else
         record_problem "$label" "$status" "$details"
     fi

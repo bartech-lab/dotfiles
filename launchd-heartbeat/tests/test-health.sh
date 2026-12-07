@@ -94,6 +94,9 @@ case "$*" in
         esac
         exit 0
         ;;
+    *"show casebook-ci-check.service --property=LoadState"*) echo loaded; exit 0 ;;
+    *"show casebook-ci-check.service --property=ActiveState"*) echo failed; exit 0 ;;
+    *"show casebook-ci-check.service --property=Result"*) echo exit-code; exit 0 ;;
 esac
 exit 1
 EOF
@@ -521,6 +524,17 @@ write_record casebook-ci-check "last_failure=$((now - 60))" 'reason=exit 1: Suit
 unit_line casebook-ci-check.service > "$FAILED_UNITS.user"
 hb
 assert_eq "$(notify_count)" 0 'a jobrun-alerted unit alerted again through the failed-units check'
+
+echo "== a watched unit run by jobrun does not repeat jobrun's alert, but alerts when jobrun did not"
+reset
+printf 'casebook-ci-check.service\n' > "$CONF_DIR/monitored-labels.conf"
+write_record casebook-ci-check "last_failure=$((now - 60))" 'reason=exit 1: Suite failure'
+: > "$JOB_DIR/casebook-ci-check.alerted"
+hb
+assert_eq "$(notify_count)" 0 'a jobrun-alerted watched unit alerted again'
+rm "$JOB_DIR/casebook-ci-check.alerted"
+hb
+assert_contains "$NOTIFY_LOG" 'casebook-ci-check.service (failed)' 'an unalerted watched unit failure was silenced'
 
 echo "== failed units: a paused label is not reported by this check"
 reset
