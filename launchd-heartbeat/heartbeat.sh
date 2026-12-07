@@ -314,6 +314,8 @@ check_failed_units() {
         while read -r unit _; do
             [[ -z "$unit" || "$unit" == app-* ]] && continue
             grep -qxF -- "$unit" "$LABELS_FILE" && continue
+            # A jobrun unit is judged by its job record, which knows whether jobrun already alerted.
+            [[ -f "$JOBS_DIR/${unit%.service}.status" ]] && continue
             record_problem "$unit" failed "scope=$scope"
             found=1
         done <<< "$output"

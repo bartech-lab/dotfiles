@@ -514,6 +514,14 @@ unit_line down.service > "$FAILED_UNITS.user"
 out=$(hb --status) || true
 assert_eq "$(printf '%s\n' "$out" | grep -c '^FAIL down.service')" 1 'monitored unit reported twice'
 
+echo "== failed units: a unit run by jobrun is judged by its job record, so its alert is not repeated"
+reset
+write_record casebook-ci-check "last_failure=$((now - 60))" 'reason=exit 1: Suite failure'
+: > "$JOB_DIR/casebook-ci-check.alerted"
+unit_line casebook-ci-check.service > "$FAILED_UNITS.user"
+hb
+assert_eq "$(notify_count)" 0 'a jobrun-alerted unit alerted again through the failed-units check'
+
 echo "== failed units: a paused label is not reported by this check"
 reset
 printf 'down.service\n' > "$CONF_DIR/monitored-labels.conf"
