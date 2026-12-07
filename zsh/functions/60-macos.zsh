@@ -324,6 +324,9 @@ macos-defaults() {
     defaults -currentHost write com.apple.coreservices.useractivityd ActivityAdvertisingAllowed -bool true
     defaults -currentHost write com.apple.coreservices.useractivityd ActivityReceivingAllowed -bool true
 
+    # AirPlay Receiver off: unused, and it keeps ControlCenter listening on ports 5000 and 7000
+    defaults -currentHost write com.apple.controlcenter AirplayReceiverEnabled -bool false
+
     # ============================================
     # KEYBOARD SETTINGS
     # ============================================

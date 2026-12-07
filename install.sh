@@ -467,6 +467,10 @@ GITCONF
         chmod +x ~/.config/launchd-heartbeat/launchd-heartbeat
         mkdir -p ~/.local/bin
         install -m 755 "$DOTFILES_DIR/launchd-heartbeat/job-status.sh" ~/.local/bin/job-status
+        # archpc probes (bonsai, ntfy, filen, gh runner) live in dotfiles; edit them there
+        if [[ "$(hostname)" == archpc ]]; then
+            ln -sfn "$DOTFILES_DIR/launchd-heartbeat/probes.archpc.conf" ~/.config/launchd-heartbeat/probes.conf
+        fi
     fi
 
     if [[ ! -f ~/.config/launchd-heartbeat/monitored-labels.conf ]]; then
