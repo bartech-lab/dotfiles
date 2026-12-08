@@ -11,8 +11,9 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 export HOME="$TEST_ROOT/home"
 BIN="$TEST_ROOT/bin"
-mkdir -p "$HOME/.claude/skills" "$HOME/.claude/projects/-x/memory" "$HOME/.claude/plans" "$BIN"
+mkdir -p "$HOME/.claude/skills" "$HOME/.claude/hooks" "$HOME/.claude/projects/-x/memory" "$HOME/.claude/plans" "$BIN"
 echo h > "$HOME/.claude/history.jsonl"
+echo i > "$HOME/.claude/CLAUDE.md"
 cat > "$BIN/claude" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "${CLAUDE_CONFIG_DIR:-unset}" "$@" > "$HOME/claude-call"
@@ -68,11 +69,12 @@ call=(); while IFS= read -r l; do call+=("$l"); done < "$HOME/claude-call"
 [[ "${call[*]:1}" == "-c --model x" ]] || fail "args not passed through: ${call[*]:1}"
 [[ $(snapshot) == "$before" ]] || fail "a launch changed ~/.claude or ~/.claude.json"
 
-for e in settings.json skills; do
+for e in settings.json hooks; do
     [[ -L $P/$e && $(readlink "$P/$e") == "$B/$e" ]] || fail "$e is not linked to $B/$e"
 done
 # Claude Code prompts before writes through these if they are links (issue 98044).
-for e in projects plans history.jsonl; do
+# The private setup must not reach the monitored team org.
+for e in projects plans history.jsonl CLAUDE.md skills; do
     [[ ! -e $P/$e && ! -L $P/$e ]] || fail "$e must stay per account"
 done
 for e in policy-limits.json remote-settings.json .last-cleanup .last-update-result.json; do
@@ -114,9 +116,9 @@ rm "$P/.credentials.json"
 [[ ! -e $P/.credentials.json && ! -L $P/.credentials.json ]] || fail "main login is shared"
 
 # A new entry in ~/.claude is picked up on the next launch.
-mkdir "$B/agents"
+mkdir "$B/plugins"
 "$TOOL" 2>/dev/null
-[[ -L $P/agents ]] || fail "new entry agents was not linked"
+[[ -L $P/plugins ]] || fail "new entry plugins was not linked"
 
 # mcp subcommands write the default config.
 "$TOOL" mcp add foo

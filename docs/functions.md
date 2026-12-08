@@ -522,9 +522,11 @@ The team account uses `CLAUDE_CONFIG_DIR=~/.claude-pp`, so its login is
 separate: macOS keeps it in a Keychain item keyed by the directory path, Linux
 in `~/.claude-pp/.credentials.json`.
 
-Only the setup listed in `SHARED` in the script is linked to `~/.claude`, on
-every launch: settings, `CLAUDE.md`, the status line script, keybindings, hooks,
-skills, commands, agents, rules, output styles and plugins. Everything else
+The team org is monitored and allows the client's work only, so the
+profile is work-only. Only the local setup listed in `SHARED` in the script is
+linked to `~/.claude`, on every launch: settings, keybindings, the status line
+script, hooks and plugins. `CLAUDE.md` (and with it `AGENTS.md`), skills,
+commands, agents and rules are not shared, so they never reach the team org. Everything else
 stays per account: login, history, sessions, plans, and `projects` (transcripts
 and memory). Claude Code asks before every write through a symlinked folder it
 writes to (claude-code issue 98044), so `projects` and `plans` are never links.

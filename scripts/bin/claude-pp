@@ -4,8 +4,8 @@
 #
 # The team account has its own CLAUDE_CONFIG_DIR at ~/.claude-pp, so its login
 # is separate: macOS keeps it in a Keychain item keyed by the directory path,
-# Linux in ~/.claude-pp/.credentials.json. Only the setup listed in SHARED is
-# linked to ~/.claude, refreshed on every launch. Everything else stays per
+# Linux in ~/.claude-pp/.credentials.json. Only the local setup listed in
+# SHARED is linked to ~/.claude, refreshed on every launch. Everything else stays per
 # account: login, history, sessions, projects (transcripts and memory), plans.
 # Claude Code asks before every write through a symlinked folder it writes to
 # (claude-code issue 98044), so projects and plans must never be links.
@@ -22,19 +22,16 @@ set -euo pipefail
 base="$HOME/.claude"
 profile="$HOME/.claude-pp"
 
-# Setup shared with ~/.claude. Linked only when the source exists.
+# Setup shared with ~/.claude. Linked only when the source exists. The team
+# org is monitored and allows client work only, so nothing that describes the
+# user's private setup is shared: no CLAUDE.md (and through it AGENTS.md),
+# skills, commands, agents, rules or output styles.
 SHARED=(
     settings.json
     settings.local.json
     keybindings.json
-    CLAUDE.md
     statusline-command.sh
     hooks
-    skills
-    commands
-    agents
-    rules
-    output-styles
     plugins
 )
 

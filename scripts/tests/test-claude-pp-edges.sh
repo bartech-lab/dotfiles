@@ -51,7 +51,7 @@ open(sys.argv[1], "w").write(sys.argv[2])
 PY
 }
 
-mkdir -p "$B/sessions" "$B/jobs" "$B/skills"
+mkdir -p "$B/sessions" "$B/jobs" "$B/hooks"
 echo '{}' > "$B/settings.json"
 echo 'h' > "$B/history.jsonl"
 echo 'n' > "$B/notes.txt"
@@ -80,7 +80,7 @@ write_base '{
 
 launch
 
-[[ $(readlink "$P/skills") == "$B/skills" ]] || fail "directory skills not linked"
+[[ $(readlink "$P/hooks") == "$B/hooks" ]] || fail "directory hooks not linked"
 
 [[ ! -e $P/sessions && ! -L $P/sessions ]] || fail "sessions was linked"
 [[ ! -e $P/jobs && ! -L $P/jobs ]] || fail "jobs was linked"
