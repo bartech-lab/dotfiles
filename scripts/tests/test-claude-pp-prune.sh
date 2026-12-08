@@ -10,6 +10,10 @@ TOOL="$REPO_ROOT/scripts/bin/claude-pp"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 export HOME="$TEST_ROOT/home"
+ROOTS="$TEST_ROOT/roots"
+printf '%s\n' "$TEST_ROOT" /a /b > "$ROOTS"
+export CLAUDE_PP_ROOTS="$ROOTS"
+cd "$TEST_ROOT"
 BIN="$TEST_ROOT/bin"
 mkdir -p "$HOME/.claude" "$BIN"
 cat > "$BIN/claude" <<'SH'

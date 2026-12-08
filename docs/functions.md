@@ -508,38 +508,43 @@ repo-check              # Check for issues before archiving
 
 ### claude-pp
 
-`scripts/bin/claude-pp` runs Claude Code on a client's
-team account. Plain `claude` stays on the main account in `~/.claude`. Both can
-run at the same time in different terminals, on macOS and Linux.
+`scripts/bin/claude-pp` runs Claude Code on a second, monitored team account
+that belongs to a client. Plain `claude` stays on the main account in
+`~/.claude`. Both can run at the same time in different terminals, on macOS and
+Linux.
 
 ```bash
-claude-pp               # first run: type /login and sign in to the team account
+claude-pp               # inside an allowed folder; first run: type /login
 claude-pp -c            # any claude flags pass through
 claude-pp mcp add ...   # MCP changes go to the main ~/.claude.json
 ```
+
+Allowed folders are listed one per line in `~/.config/claude-pp/roots`, a
+local file that never goes into this repository (`CLAUDE_PP_ROOTS` overrides
+the path). An interactive session starts only inside one of them; a headless
+run (`-p`) starts anywhere, for helpers that work in a staged folder.
 
 The team account uses `CLAUDE_CONFIG_DIR=~/.claude-pp`, so its login is
 separate: macOS keeps it in a Keychain item keyed by the directory path, Linux
 in `~/.claude-pp/.credentials.json`.
 
-The team org is monitored and allows the client's work only, so the
-profile is work-only. Only the local setup listed in `SHARED` in the script is
-linked to `~/.claude`, on every launch: settings, keybindings, the status line
-script, hooks and plugins. `CLAUDE.md` (and with it `AGENTS.md`), skills,
-commands, agents and rules are not shared, so they never reach the team org. Everything else
-stays per account: login, history, sessions, plans, and `projects` (transcripts
-and memory). Claude Code asks before every write through a symlinked folder it
-writes to (claude-code issue 98044), so `projects` and `plans` are never links.
-If Claude replaces a shared file's link with a real file, the next launch warns
-and leaves the copy alone. Delete it to share again.
+The profile is work-only. Only the local setup listed in `SHARED` in the script
+is linked to `~/.claude`, on every launch: settings, keybindings, the status
+line script, hooks and plugins. `CLAUDE.md` (and with it `AGENTS.md`), skills,
+commands, agents and rules are not shared. Everything else stays per account:
+login, history, sessions, plans, and `projects` (transcripts and memory).
+Claude Code asks before every write through a symlinked folder it writes to
+(claude-code issue 98044), so `projects` and `plans` are never links. If Claude
+replaces a shared file's link with a real file, the next launch warns and
+leaves the copy alone. Delete it to share again.
 
 `~/.claude.json` is not shared, because it holds the account identity. On each
-launch the script copies user MCP servers, update settings, a few UI choices,
-and per-project MCP servers, trust and allowed tools from it, and drops a
-project entry whose folder no longer exists. It never writes `~/.claude.json`.
-MCP changes made inside a `claude-pp` session are overwritten on the next
-launch; use `claude mcp ...` or `claude-pp mcp ...` instead. MCP OAuth sign-ins
-and claude.ai connectors follow the account.
+launch the script copies user MCP servers, update settings and a few UI choices
+from it. Project entries (MCP servers, trust, allowed tools) are copied only for
+folders inside the allowed roots; any other project entry is removed from the
+team profile, so project-scoped MCP servers of private folders never load there.
+It never writes `~/.claude.json`. MCP OAuth sign-ins and claude.ai connectors
+follow the account.
 
 A plain `claude` started inside a `claude-pp` session inherits
 `CLAUDE_CONFIG_DIR` and runs on the team account. Claude Desktop and IDE
@@ -721,7 +726,7 @@ See [dev.md](dev.md) for full documentation.
 | **Scripts** | | |
 | Browser | `scripts/bin/cookies` | Browser cookie extraction (Node.js) |
 | GitLab stats | `scripts/bin/gitlab-stats` | GitLab merge request statistics |
-| Claude team account | `scripts/bin/claude-pp` | Claude Code on a client's team account |
+| Claude team account | `scripts/bin/claude-pp` | Claude Code on a second, client team account |
 
 ## Browser Utilities
 

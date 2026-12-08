@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run Claude Code on a client's team account. Plain
+# Run Claude Code on a second, monitored team account (a client's). Plain
 # `claude` stays on the main account in ~/.claude and is not touched.
 #
 # The team account has its own CLAUDE_CONFIG_DIR at ~/.claude-pp, so its login
@@ -10,8 +10,15 @@
 # Claude Code asks before every write through a symlinked folder it writes to
 # (claude-code issue 98044), so projects and plans must never be links.
 #
-# User and project MCP servers, trust and allowed tools are copied from
-# ~/.claude.json on every launch; ~/.claude.json itself is only read.
+# User MCP servers are copied from ~/.claude.json on every launch; project
+# entries (MCP servers, trust, allowed tools) only for folders inside the
+# allowed roots, and any other project entry is removed from the team profile.
+# ~/.claude.json itself is only read.
+#
+# Allowed roots: one folder per line in ~/.config/claude-pp/roots (local, never
+# in this public repo; CLAUDE_PP_ROOTS overrides the path). An interactive
+# session starts only inside a root; headless runs (-p) start anywhere, for
+# helpers that run in a staged folder.
 #
 # Usage: claude-pp [claude args...]
 #   first run: type /login and sign in to the team account
@@ -21,6 +28,7 @@ set -euo pipefail
 
 base="$HOME/.claude"
 profile="$HOME/.claude-pp"
+roots_file=${CLAUDE_PP_ROOTS:-$HOME/.config/claude-pp/roots}
 
 # Setup shared with ~/.claude. Linked only when the source exists. The team
 # org is monitored and allows client work only, so nothing that describes the
@@ -38,6 +46,33 @@ SHARED=(
 if [[ ${1:-} == mcp ]]; then
     unset CLAUDE_CONFIG_DIR
     exec claude "$@"
+fi
+
+roots=()
+if [[ -f $roots_file ]]; then
+    while IFS= read -r line; do
+        line=${line%%#*}
+        line=${line%"${line##*[![:space:]]}"}
+        [[ -n $line ]] || continue
+        [[ $line == \~/* ]] && line=$HOME/${line:2}
+        if [[ -d $line ]]; then roots+=("$(cd "$line" && pwd -P)"); else roots+=("$line"); fi
+    done < "$roots_file"
+fi
+
+headless=0
+for a in "$@"; do
+    [[ $a == -p || $a == --print ]] && headless=1
+done
+if [[ $headless == 0 ]]; then
+    here=$(pwd -P)
+    inside=0
+    for r in ${roots[@]+"${roots[@]}"}; do
+        [[ $here == "$r" || $here == "$r"/* ]] && inside=1
+    done
+    if [[ $inside == 0 ]]; then
+        echo "claude-pp: $here is not inside an allowed root (listed in $roots_file); start it in a client folder" >&2
+        exit 3
+    fi
 fi
 
 mkdir -p "$profile"
@@ -73,7 +108,7 @@ for name in "${SHARED[@]}"; do
     fi
 done
 
-python3 - "$HOME/.claude.json" "$profile/.claude.json" <<'PY'
+python3 - "$HOME/.claude.json" "$profile/.claude.json" ${roots[@]+"${roots[@]}"} <<'PY'
 import json, os, sys, tempfile
 
 GLOBAL_KEYS = (
@@ -101,7 +136,13 @@ PROJECT_KEYS = (
     "hasClaudeMdExternalIncludesWarningShown",
 )
 
-src_path, dst_path = sys.argv[1], sys.argv[2]
+src_path, dst_path, roots = sys.argv[1], sys.argv[2], sys.argv[3:]
+
+
+def allowed(path):
+    real = os.path.realpath(path)
+    return any(real == r or real.startswith(r + os.sep) for r in roots)
+
 try:
     with open(src_path) as f:
         src = json.load(f)
@@ -121,7 +162,11 @@ for key in GLOBAL_KEYS:
         dst.pop(key, None)
 
 projects = dst.setdefault("projects", {})
+for path in [p for p in projects if not allowed(p)]:
+    del projects[path]
 for path, sp in src.get("projects", {}).items():
+    if not allowed(path):
+        continue
     dp = projects.setdefault(path, {})
     for key in PROJECT_KEYS:
         if key in sp:

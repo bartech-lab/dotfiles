@@ -10,6 +10,10 @@ TOOL="$REPO_ROOT/scripts/bin/claude-pp"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 export HOME="$TEST_ROOT/home"
+ROOTS="$TEST_ROOT/roots"
+printf '%s\n' "$TEST_ROOT" /a /b > "$ROOTS"
+export CLAUDE_PP_ROOTS="$ROOTS"
+cd "$TEST_ROOT"
 BIN="$TEST_ROOT/bin"
 mkdir -p "$HOME/.claude/skills" "$HOME/.claude/hooks" "$HOME/.claude/projects/-x/memory" "$HOME/.claude/plans" "$BIN"
 echo h > "$HOME/.claude/history.jsonl"
@@ -124,6 +128,31 @@ mkdir "$B/plugins"
 "$TOOL" mcp add foo
 call=(); while IFS= read -r l; do call+=("$l"); done < "$HOME/claude-call"
 [[ ${call[0]} == unset ]] || fail "mcp ran with CLAUDE_CONFIG_DIR=${call[0]}"
+
+# Only folders inside a root keep their project entries (MCP servers, trust); others are
+# removed from the team profile, also entries it had before.
+python3 - "$HOME/.claude.json" "$P/.claude.json" <<'PY'
+import json, sys
+src = json.load(open(sys.argv[1]))
+src["projects"]["/outside"] = {"mcpServers": {"private-books": {}}}
+json.dump(src, open(sys.argv[1], "w"))
+dst = json.load(open(sys.argv[2]))
+dst["projects"]["/old-outside"] = {"mcpServers": {"private-chat": {}}}
+json.dump(dst, open(sys.argv[2], "w"))
+PY
+"$TOOL" -p x
+python3 - "$P/.claude.json" <<'PY' || fail "a project outside the roots reached the team profile"
+import json, sys
+p = json.load(open(sys.argv[1]))["projects"]
+assert "/outside" not in p and "/old-outside" not in p, sorted(p)
+assert "/a" in p, sorted(p)
+PY
+
+# An interactive session starts only inside a root; a headless run starts anywhere.
+OUT="$(mktemp -d)"
+if (cd "$OUT" && "$TOOL" 2>/dev/null); then fail "interactive start outside the roots was allowed"; fi
+(cd "$OUT" && "$TOOL" -p x) || fail "headless run outside the roots was refused"
+rm -rf "$OUT"
 
 # --help is a claude flag, not the wrapper's.
 "$TOOL" --help
