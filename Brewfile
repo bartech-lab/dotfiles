@@ -11,6 +11,7 @@
 # Essential utilities
 brew "git"              # Version control (probably already installed, but ensures latest)
 brew "gh"               # GitHub CLI for PRs, issues, repos
+brew "corepack"         # pnpm and yarn at the version a project pins in package.json (install.sh runs `corepack enable`)
 brew "curl"             # HTTP client (macOS built-in is outdated)
 brew "coreutils"        # GNU core utilities (gcp, gmv, gdate, etc.)
 

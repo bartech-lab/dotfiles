@@ -182,6 +182,8 @@ if [[ "$DRY_RUN" == false && -f "$DOTFILES_DIR/Brewfile" ]]; then
     brew_output=$(brew bundle --file="$DOTFILES_DIR/Brewfile" 2>&1)
     brew_status=$?
     set -e
+    # pnpm and yarn shims that follow each project's packageManager pin.
+    command -v corepack > /dev/null 2>&1 && corepack enable
 
     # Parse results using ripgrep if available, fallback to grep
     if command -v rg > /dev/null 2>&1; then
@@ -372,6 +374,8 @@ elif [[ "$DOTFILES_OS" == linux ]]; then
         done < "$DOTFILES_DIR/linux/pkglist/pacman.txt"
         sudo pacman -S --needed --noconfirm "${pkgs[@]}"
         echo "✓ Pacman packages installed"
+        # pnpm and yarn shims that follow each project's packageManager pin.
+        sudo corepack enable
     fi
 
     # --- Install AUR packages ---
