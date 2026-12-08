@@ -506,56 +506,42 @@ Pre-archive sanity checker (see [dev.md](dev.md)).
 repo-check              # Check for issues before archiving
 ```
 
-### claude and wclaude
+### claude-pp
 
-Not in use: plain `claude` is stock Claude Code with `~/.claude`, because only
-one subscription is active. To run two accounts again, restore the links
-`scripts/shims/claude` and `scripts/bin/wclaude` to `../bin/claude-account`.
-
-`scripts/bin/claude-account` runs Claude Code on one of two subscription
-accounts. It is called through two links: `claude` in `scripts/shims`, which
-comes before `~/.local/bin` in `PATH`, runs the private account, and `wclaude`
-runs the work account. Both can run at the same time in different terminals,
-on macOS and Linux. To swap which account plain `claude` uses, swap the two
-account values in the `case` block at the top of the script.
+`scripts/bin/claude-pp` runs Claude Code on a client's
+team account. Plain `claude` stays on the main account in `~/.claude`. Both can
+run at the same time in different terminals, on macOS and Linux.
 
 ```bash
-claude                  # first run: type /login and sign in to the private account
-wclaude -c              # work account; any claude flags pass through
-claude mcp add ...      # MCP changes go to the shared ~/.claude.json
+claude-pp               # first run: type /login and sign in to the team account
+claude-pp -c            # any claude flags pass through
+claude-pp mcp add ...   # MCP changes go to the main ~/.claude.json
 ```
 
-The work account uses the default config, `~/.claude` and `~/.claude.json`.
-The private account uses `CLAUDE_CONFIG_DIR=~/.claude-private`, so its login is
+The team account uses `CLAUDE_CONFIG_DIR=~/.claude-pp`, so its login is
 separate: macOS keeps it in a Keychain item keyed by the directory path, Linux
-in `~/.claude-private/.credentials.json`.
+in `~/.claude-pp/.credentials.json`.
 
-Each launch exports `CLAUDE_ACCOUNT`. A plain `claude` started inside a session
-(`cc-relay`, `tfg-run`, a `!` command) keeps that session's account. Export
-`CLAUDE_ACCOUNT=work` to make plain `claude` the work account in one shell.
-`wclaude` always runs the work account. Anything that calls
-`~/.local/bin/claude` by its full path bypasses the shim and gets the work
-account.
-
-Every directory in `~/.claude` is symlinked in on each private launch, including
-hooks, skills, plugins and `projects` (sessions and memory). `--resume`
-therefore sees sessions from both accounts. Login, org policy and daemon state
-stay per account (see `EXCLUDE` in the script). Top-level files are linked only
-when listed in `SHARED_FILES` (settings, `CLAUDE.md`, the status line script and
-`history.jsonl`). Claude Code saves its state files by rename, which replaces a
-symlink, so every other file stays per account.
+Only the setup listed in `SHARED` in the script is linked to `~/.claude`, on
+every launch: settings, `CLAUDE.md`, the status line script, keybindings, hooks,
+skills, commands, agents, rules, output styles and plugins. Everything else
+stays per account: login, history, sessions, plans, and `projects` (transcripts
+and memory). Claude Code asks before every write through a symlinked folder it
+writes to (claude-code issue 98044), so `projects` and `plans` are never links.
+If Claude replaces a shared file's link with a real file, the next launch warns
+and leaves the copy alone. Delete it to share again.
 
 `~/.claude.json` is not shared, because it holds the account identity. On each
-private launch the script copies user MCP servers, update settings, a few UI choices
-(`/code-review` level, diff panel, expanded todos), and per-project MCP
-servers, trust and allowed tools from it, and drops a private project entry
-whose folder no longer exists. MCP changes made inside a private
-session are overwritten on the next launch; use `claude mcp ...` or `wclaude
-mcp ...` instead. Connectors added on claude.ai follow the account.
+launch the script copies user MCP servers, update settings, a few UI choices,
+and per-project MCP servers, trust and allowed tools from it, and drops a
+project entry whose folder no longer exists. It never writes `~/.claude.json`.
+MCP changes made inside a `claude-pp` session are overwritten on the next
+launch; use `claude mcp ...` or `claude-pp mcp ...` instead. MCP OAuth sign-ins
+and claude.ai connectors follow the account.
 
-If Claude replaces a shared file's link with a real file, the next launch warns and leaves the
-copy alone. Delete it to share again. Claude Desktop and IDE extensions ignore
-`CLAUDE_CONFIG_DIR` and the shim, so they run the work account.
+A plain `claude` started inside a `claude-pp` session inherits
+`CLAUDE_CONFIG_DIR` and runs on the team account. Claude Desktop and IDE
+extensions ignore `CLAUDE_CONFIG_DIR`, so they run the main account.
 
 ## Download Utilities
 
@@ -733,7 +719,7 @@ See [dev.md](dev.md) for full documentation.
 | **Scripts** | | |
 | Browser | `scripts/bin/cookies` | Browser cookie extraction (Node.js) |
 | GitLab stats | `scripts/bin/gitlab-stats` | GitLab merge request statistics |
-| Claude accounts | `scripts/bin/claude-account` | Two Claude Code accounts side by side; not in use |
+| Claude team account | `scripts/bin/claude-pp` | Claude Code on a client's team account |
 
 ## Browser Utilities
 

@@ -2,13 +2,10 @@
 set -euo pipefail
 
 TEST_ROOT=$(mktemp -d)
-trap 'rm -rf "$TEST_ROOT" "${LINKS:-}"' EXIT
+trap 'rm -rf "$TEST_ROOT"' EXIT
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-LINKS=$(mktemp -d)
-ln -s "$REPO_ROOT/scripts/bin/claude-account" "$LINKS/claude"
-ln -s "$REPO_ROOT/scripts/bin/claude-account" "$LINKS/wclaude"
-TOOL="$LINKS/claude"
+TOOL="$REPO_ROOT/scripts/bin/claude-pp"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -22,10 +19,9 @@ SH
 chmod +x "$BIN/claude"
 export PATH="$BIN:$PATH"
 export CLAUDE_CONFIG_DIR=/elsewhere
-unset CLAUDE_ACCOUNT
 
 B="$HOME/.claude"
-P="$HOME/.claude-private"
+P="$HOME/.claude-pp"
 
 mode() {
     if [[ $(uname) == Darwin ]]; then stat -f %Lp "$1"; else stat -c %a "$1"; fi
@@ -67,12 +63,12 @@ ln -s "$B/old.json" "$P/old.json"
 echo '{}' > "$TEST_ROOT/elsewhere.json"
 ln -s "$TEST_ROOT/elsewhere.json" "$P/elsewhere.json"
 ln -s "$B/missing-target" "$P/dangling"
-echo '{"oauthAccount":{"emailAddress":"me@example.invalid"},"userID":"private-user"}' > "$P/.claude.json"
+echo '{"oauthAccount":{"emailAddress":"me@example.invalid"},"userID":"team-user"}' > "$P/.claude.json"
 chmod 644 "$P/.claude.json"
 
 write_base '{
-  "oauthAccount": {"emailAddress": "work@example.invalid"},
-  "userID": "work-user",
+  "oauthAccount": {"emailAddress": "main@example.invalid"},
+  "userID": "main-user",
   "mcpServers": {"exa": {"type": "http"}},
   "codeReviewLastEffort": "high",
   "diffSidebarOpen": true,
@@ -89,8 +85,7 @@ launch
 [[ ! -e $P/sessions && ! -L $P/sessions ]] || fail "sessions was linked"
 [[ ! -e $P/jobs && ! -L $P/jobs ]] || fail "jobs was linked"
 
-[[ -L $P/history.jsonl ]] || fail "history.jsonl is not a symlink"
-[[ $(readlink "$P/history.jsonl") == "$B/history.jsonl" ]] || fail "history.jsonl points to $(readlink "$P/history.jsonl")"
+[[ ! -e $P/history.jsonl && ! -L $P/history.jsonl ]] || fail "history.jsonl was linked"
 [[ ! -e $P/notes.txt && ! -L $P/notes.txt ]] || fail "notes.txt was linked"
 
 [[ $(mode "$P") == 700 ]] || fail "profile dir mode is $(mode "$P"), want 700"
@@ -101,7 +96,7 @@ launch
 [[ ! -L $P/dangling ]] || fail "dangling link was kept"
 
 [[ $(jsonget "$P/.claude.json" oauthAccount/emailAddress) == '"me@example.invalid"' ]] || fail "oauthAccount in profile changed"
-[[ $(jsonget "$P/.claude.json" userID) == '"private-user"' ]] || fail "userID in profile changed"
+[[ $(jsonget "$P/.claude.json" userID) == '"team-user"' ]] || fail "userID in profile changed"
 [[ $(jsonget "$P/.claude.json" codeReviewLastEffort) == '"high"' ]] || fail "codeReviewLastEffort not copied"
 [[ $(jsonget "$P/.claude.json" diffSidebarOpen) == true ]] || fail "diffSidebarOpen not copied"
 [[ $(jsonget "$P/.claude.json" mcpServers/exa/type) == '"http"' ]] || fail "mcpServers not copied"
@@ -115,8 +110,8 @@ PY
 [[ $(mode "$P/.claude.json") == 600 ]] || fail ".claude.json mode is $(mode "$P/.claude.json"), want 600"
 
 write_base '{
-  "oauthAccount": {"emailAddress": "work@example.invalid"},
-  "userID": "work-user",
+  "oauthAccount": {"emailAddress": "main@example.invalid"},
+  "userID": "main-user",
   "mcpServers": {"exa": {"type": "http"}},
   "diffSidebarOpen": true,
   "projects": {
@@ -136,8 +131,8 @@ PY
 [[ $(jsonget "$P/.claude.json" mcpServers/exa/type) == '"http"' ]] || fail "unrelated mcpServers lost"
 
 write_base '{
-  "oauthAccount": {"emailAddress": "work@example.invalid"},
-  "userID": "work-user",
+  "oauthAccount": {"emailAddress": "main@example.invalid"},
+  "userID": "main-user",
   "diffSidebarOpen": true,
   "projects": {
     "/a": {"hasTrustDialogAccepted": true},
@@ -148,7 +143,7 @@ chmod 644 "$P/.claude.json"
 launch
 [[ $(jsonget "$P/.claude.json" mcpServers) == MISSING ]] || fail "removed mcpServers stayed in profile"
 [[ $(jsonget "$P/.claude.json" oauthAccount/emailAddress) == '"me@example.invalid"' ]] || fail "oauthAccount changed on later launch"
-[[ $(jsonget "$P/.claude.json" userID) == '"private-user"' ]] || fail "userID changed on later launch"
+[[ $(jsonget "$P/.claude.json" userID) == '"team-user"' ]] || fail "userID changed on later launch"
 [[ $(mode "$P/.claude.json") == 600 ]] || fail ".claude.json mode after change is $(mode "$P/.claude.json"), want 600"
 
 rm -rf "$P"
@@ -159,10 +154,10 @@ launch
 
 mkdir -p "$B/.hidden-dir"
 launch
-[[ -L "$P/.hidden-dir" && $(readlink "$P/.hidden-dir") == "$B/.hidden-dir" ]] || fail "hidden directory was not shared"
+[[ ! -e "$P/.hidden-dir" && ! -L "$P/.hidden-dir" ]] || fail "unlisted hidden directory was shared"
 
 rm -f "$HOME/.claude.json" "$HOME/claude-call"
 launch
 [[ $(head -n 1 "$HOME/claude-call") == "$P" ]] || fail "claude did not start claude without ~/.claude.json"
 
-echo "PASS: claude-account edge tests"
+echo "PASS: claude-pp edge tests"

@@ -2,13 +2,10 @@
 set -euo pipefail
 
 TEST_ROOT=$(mktemp -d)
-trap 'rm -rf "$TEST_ROOT" "${LINKS:-}"' EXIT
+trap 'rm -rf "$TEST_ROOT"' EXIT
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-LINKS=$(mktemp -d)
-ln -s "$REPO_ROOT/scripts/bin/claude-account" "$LINKS/claude"
-ln -s "$REPO_ROOT/scripts/bin/claude-account" "$LINKS/wclaude"
-TOOL="$LINKS/claude"
+TOOL="$REPO_ROOT/scripts/bin/claude-pp"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -22,9 +19,8 @@ SH
 chmod +x "$BIN/claude"
 export PATH="$BIN:$PATH"
 export CLAUDE_CONFIG_DIR=/elsewhere
-unset CLAUDE_ACCOUNT
 
-P="$HOME/.claude-private"
+P="$HOME/.claude-pp"
 echo '{}' > "$HOME/.claude/settings.json"
 
 EXISTING="$HOME/existing-project"

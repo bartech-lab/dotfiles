@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Run Claude Code on a client's team account. Plain
+# `claude` stays on the main account in ~/.claude and is not touched.
+#
+# The team account has its own CLAUDE_CONFIG_DIR at ~/.claude-pp, so its login
+# is separate: macOS keeps it in a Keychain item keyed by the directory path,
+# Linux in ~/.claude-pp/.credentials.json. Only the setup listed in SHARED is
+# linked to ~/.claude, refreshed on every launch. Everything else stays per
+# account: login, history, sessions, projects (transcripts and memory), plans.
+# Claude Code asks before every write through a symlinked folder it writes to
+# (claude-code issue 98044), so projects and plans must never be links.
+#
+# User and project MCP servers, trust and allowed tools are copied from
+# ~/.claude.json on every launch; ~/.claude.json itself is only read.
+#
+# Usage: claude-pp [claude args...]
+#   first run: type /login and sign in to the team account
+#   claude-pp mcp add ...   MCP changes go to the main ~/.claude.json
+
+set -euo pipefail
+
+base="$HOME/.claude"
+profile="$HOME/.claude-pp"
+
+# Setup shared with ~/.claude. Linked only when the source exists.
+SHARED=(
+    settings.json
+    settings.local.json
+    keybindings.json
+    CLAUDE.md
+    statusline-command.sh
+    hooks
+    skills
+    commands
+    agents
+    rules
+    output-styles
+    plugins
+)
+
+if [[ ${1:-} == mcp ]]; then
+    unset CLAUDE_CONFIG_DIR
+    exec claude "$@"
+fi
+
+mkdir -p "$profile"
+chmod 700 "$profile"
+
+shared() {
+    local s
+    for s in "${SHARED[@]}"; do
+        [[ $1 == "$s" ]] && return 0
+    done
+    return 1
+}
+
+# Drop a dangling link, and a link into ~/.claude that is no longer shared.
+shopt -s nullglob
+for dst in "$profile"/* "$profile"/.[!.]*; do
+    [[ -L $dst ]] || continue
+    if [[ ! -e $dst ]] || { [[ $(readlink "$dst") == "$base/"* ]] && ! shared "${dst##*/}"; }; then
+        rm "$dst"
+    fi
+done
+
+for name in "${SHARED[@]}"; do
+    src="$base/$name"
+    dst="$profile/$name"
+    [[ -e $src ]] || continue
+    if [[ -L $dst ]]; then
+        continue
+    elif [[ -e $dst ]]; then
+        echo "claude-pp: $dst is a local copy, not a link to $src; delete it to share again" >&2
+    else
+        ln -s "$src" "$dst"
+    fi
+done
+
+python3 - "$HOME/.claude.json" "$profile/.claude.json" <<'PY'
+import json, os, sys, tempfile
+
+GLOBAL_KEYS = (
+    "mcpServers",
+    "autoUpdates",
+    "autoUpdatesProtectedForNative",
+    "installMethod",
+    "hasCompletedClaudeInChromeOnboarding",
+    "cachedChromeExtensionInstalled",
+    "deepLinkTerminal",
+    "githubRepoPaths",
+    "codeReviewLastEffort",
+    "diffSidebarOpen",
+    "showExpandedTodos",
+)
+PROJECT_KEYS = (
+    "mcpServers",
+    "enabledMcpjsonServers",
+    "disabledMcpjsonServers",
+    "disabledMcpServers",
+    "mcpContextUris",
+    "allowedTools",
+    "hasTrustDialogAccepted",
+    "hasClaudeMdExternalIncludesApproved",
+    "hasClaudeMdExternalIncludesWarningShown",
+)
+
+src_path, dst_path = sys.argv[1], sys.argv[2]
+try:
+    with open(src_path) as f:
+        src = json.load(f)
+except FileNotFoundError:
+    sys.exit(0)
+try:
+    with open(dst_path) as f:
+        dst = json.load(f)
+except FileNotFoundError:
+    dst = {}
+before = json.dumps(dst, sort_keys=True)
+
+for key in GLOBAL_KEYS:
+    if key in src:
+        dst[key] = src[key]
+    else:
+        dst.pop(key, None)
+
+projects = dst.setdefault("projects", {})
+for path, sp in src.get("projects", {}).items():
+    dp = projects.setdefault(path, {})
+    for key in PROJECT_KEYS:
+        if key in sp:
+            dp[key] = sp[key]
+        else:
+            dp.pop(key, None)
+for path in [p for p in projects if p not in src.get("projects", {}) and not os.path.isdir(p)]:
+    del projects[path]
+
+if json.dumps(dst, sort_keys=True) == before:
+    sys.exit(0)
+
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dst_path), prefix=".claude.json.")
+with os.fdopen(fd, "w") as f:
+    json.dump(dst, f, indent=2)
+os.chmod(tmp, 0o600)
+os.replace(tmp, dst_path)
+PY
+
+export CLAUDE_CONFIG_DIR="$profile"
+exec claude "$@"
