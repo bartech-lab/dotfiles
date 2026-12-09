@@ -186,5 +186,22 @@ os.chmod(tmp, 0o600)
 os.replace(tmp, dst_path)
 PY
 
+# Start only while the stored login belongs to the team organisation, so a /login to another
+# organisation cannot carry client work there. The expected ID lives outside this public repo, in
+# ~/.config/claude-pp/org-uuid (CLAUDE_PP_ORG_FILE overrides the path).
+org_file=${CLAUDE_PP_ORG_FILE:-$HOME/.config/claude-pp/org-uuid}
+want_org=$(tr -d '[:space:]' 2>/dev/null < "$org_file" || true)
+have_org=$(jq -r '.oauthAccount.organizationUuid // empty' "$profile/.claude.json" 2>/dev/null || true)
+if [[ -z $want_org ]]; then
+    echo "claude-pp: no team organisation ID in $org_file; after the first login run:" >&2
+    echo "  jq -r .oauthAccount.organizationUuid $profile/.claude.json > $org_file" >&2
+    exit 4
+fi
+if [[ $have_org != "$want_org" ]]; then
+    echo "claude-pp: $profile is not logged in to the team organisation." >&2
+    echo "Log in with: CLAUDE_CONFIG_DIR=$profile claude, then /login and pick the team organisation." >&2
+    exit 4
+fi
+
 export CLAUDE_CONFIG_DIR="$profile"
 exec claude "$@"
