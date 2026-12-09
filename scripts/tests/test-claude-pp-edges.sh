@@ -26,6 +26,7 @@ export CLAUDE_CONFIG_DIR=/elsewhere
 
 B="$HOME/.claude"
 P="$HOME/.claude-pp"
+mkdir -p "$HOME/.config/claude-pp" && echo team-org > "$HOME/.config/claude-pp/org-uuid"
 
 mode() {
     if [[ $(uname) == Darwin ]]; then stat -f %Lp "$1"; else stat -c %a "$1"; fi
@@ -67,7 +68,7 @@ ln -s "$B/old.json" "$P/old.json"
 echo '{}' > "$TEST_ROOT/elsewhere.json"
 ln -s "$TEST_ROOT/elsewhere.json" "$P/elsewhere.json"
 ln -s "$B/missing-target" "$P/dangling"
-echo '{"oauthAccount":{"emailAddress":"me@example.invalid"},"userID":"team-user"}' > "$P/.claude.json"
+echo '{"oauthAccount":{"emailAddress":"me@example.invalid","organizationUuid":"team-org"},"userID":"team-user"}' > "$P/.claude.json"
 chmod 644 "$P/.claude.json"
 
 write_base '{
@@ -151,10 +152,17 @@ launch
 [[ $(mode "$P/.claude.json") == 600 ]] || fail ".claude.json mode after change is $(mode "$P/.claude.json"), want 600"
 
 rm -rf "$P"
-launch
+# A fresh profile has no login yet: it is prepared, but the session does not start.
+if "$TOOL" 2>/dev/null; then fail "started a fresh profile without a team login"; fi
 [[ $(jsonget "$P/.claude.json" oauthAccount) == MISSING ]] || fail "oauthAccount copied into fresh profile"
 [[ $(jsonget "$P/.claude.json" userID) == MISSING ]] || fail "userID copied into fresh profile"
 [[ $(mode "$P") == 700 ]] || fail "fresh profile dir mode is $(mode "$P"), want 700"
+python3 - "$P/.claude.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["oauthAccount"] = {"organizationUuid": "team-org"}
+json.dump(d, open(sys.argv[1], "w"))
+PY
 
 mkdir -p "$B/.hidden-dir"
 launch

@@ -21,7 +21,8 @@
 # helpers that run in a staged folder.
 #
 # Usage: claude-pp [claude args...]
-#   first run: type /login and sign in to the team account
+#   first run: start claude with CLAUDE_CONFIG_DIR set to the profile, /login to the team
+#   organisation, then save its organizationUuid to ~/.config/claude-pp/org-uuid
 #   claude-pp mcp add ...   MCP changes go to the main ~/.claude.json
 
 set -euo pipefail

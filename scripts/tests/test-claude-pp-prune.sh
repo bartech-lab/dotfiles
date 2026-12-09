@@ -25,6 +25,7 @@ export PATH="$BIN:$PATH"
 export CLAUDE_CONFIG_DIR=/elsewhere
 
 P="$HOME/.claude-pp"
+mkdir -p "$HOME/.config/claude-pp" && echo team-org > "$HOME/.config/claude-pp/org-uuid"
 echo '{}' > "$HOME/.claude/settings.json"
 
 EXISTING="$HOME/existing-project"
@@ -50,7 +51,7 @@ mkdir -p "$P"
 python3 - "$P/.claude.json" "$EXISTING" "$MISSING_PRIVATE" <<'PY'
 import json, sys
 priv = {
-    "oauthAccount": {"emailAddress": "me@example.invalid"},
+    "oauthAccount": {"emailAddress": "me@example.invalid", "organizationUuid": "team-org"},
     "userID": "private-user",
     "projects": {
         sys.argv[2]: {"lastCost": 7, "hasTrustDialogAccepted": True},
