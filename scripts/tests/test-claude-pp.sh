@@ -51,13 +51,15 @@ JSON
 mkdir -p "$P"
 cat > "$P/.claude.json" <<'JSON'
 {
-  "oauthAccount": {"emailAddress": "me@example.invalid"},
+  "oauthAccount": {"emailAddress": "me@example.invalid", "organizationUuid": "team-org"},
   "userID": "team-user",
   "mcpServers": {"stale": {}},
   "projects": {"/b": {"lastCost": 1, "disabledMcpServers": ["old"]}}
 }
 JSON
 echo '{"team":"token"}' > "$P/.credentials.json"
+mkdir -p "$HOME/.config/claude-pp"
+echo team-org > "$HOME/.config/claude-pp/org-uuid"
 ln -s "$B/gone" "$P/gone"
 ln -s "$B/.last-cleanup" "$P/.last-cleanup"
 
@@ -91,7 +93,7 @@ grep -q team "$P/.credentials.json" || fail "team login was overwritten"
 python3 - "$P/.claude.json" <<'PY' || fail "team .claude.json merge is wrong"
 import json, sys
 d = json.load(open(sys.argv[1]))
-assert d["oauthAccount"]["emailAddress"] == "me@example.invalid", d["oauthAccount"]
+assert d["oauthAccount"] == {"emailAddress": "me@example.invalid", "organizationUuid": "team-org"}, d["oauthAccount"]
 assert d["userID"] == "team-user"
 assert d["mcpServers"] == {"exa": {"type": "http"}}, d["mcpServers"]
 assert d["autoUpdates"] is False
@@ -158,5 +160,14 @@ rm -rf "$OUT"
 "$TOOL" --help
 call=(); while IFS= read -r l; do call+=("$l"); done < "$HOME/claude-call"
 [[ ${call[0]} == "$P" && ${call[1]} == --help ]] || fail "--help did not reach claude: ${call[*]}"
+
+# The session starts only while the team profile is logged in to the expected organisation.
+rm -f "$HOME/claude-call"
+echo other-org > "$HOME/.config/claude-pp/org-uuid"
+if "$TOOL" -p x 2>/dev/null; then fail "started with a login to another organisation"; fi
+[[ ! -e $HOME/claude-call ]] || fail "claude ran despite the wrong organisation"
+rm "$HOME/.config/claude-pp/org-uuid"
+if "$TOOL" -p x 2>/dev/null; then fail "started without an expected organisation ID"; fi
+[[ ! -e $HOME/claude-call ]] || fail "claude ran without an expected organisation ID"
 
 echo "ok"
