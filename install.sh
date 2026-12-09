@@ -992,8 +992,9 @@ if [[ "$DOTFILES_OS" == linux ]]; then
     config_symlinks "$DOTFILES_DIR/linux/systemd/drkonqi-coredump-launcher@.service.d/runtime-limit.conf" "$HOME/.config/systemd/user/drkonqi-coredump-launcher@.service.d/runtime-limit.conf" "DrKonqi runtime limit"
     config_symlinks "$DOTFILES_DIR/linux/bin/drkonqi-launcher-filter" "$HOME/.local/bin/drkonqi-launcher-filter" "DrKonqi Playwright filter"
 
-    # Spectacle draws on the AMD integrated GPU, so a full NVIDIA card (ComfyUI) cannot crash screenshots
-    config_symlinks "$DOTFILES_DIR/linux/systemd/app-org.kde.spectacle.service.d/amd-gpu.conf" "$HOME/.config/systemd/user/app-org.kde.spectacle.service.d/amd-gpu.conf" "Spectacle on AMD GPU"
+    # Spectacle draws on the CPU, so a full NVIDIA card (ComfyUI) cannot crash screenshots; recordings need its EGL on KWin's GPU
+    rm -f "$HOME/.config/systemd/user/app-org.kde.spectacle.service.d/amd-gpu.conf"
+    config_symlinks "$DOTFILES_DIR/linux/systemd/app-org.kde.spectacle.service.d/software-render.conf" "$HOME/.config/systemd/user/app-org.kde.spectacle.service.d/software-render.conf" "Spectacle CPU drawing"
 
     # WezTerm (every agent session and its tests): throttle at 55% of RAM, kill inside WezTerm only at 70%, keep other tabs alive
     config_symlinks "$DOTFILES_DIR/linux/systemd/app-org.wezfurlong.wezterm@.service.d/memory-cap.conf" "$HOME/.config/systemd/user/app-org.wezfurlong.wezterm@.service.d/memory-cap.conf" "WezTerm memory cap"
