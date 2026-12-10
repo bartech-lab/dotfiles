@@ -54,6 +54,12 @@ _zst_mark brew
     export JAVA_HOME=$java_home
     path=("$JAVA_HOME/bin" $path)
   fi
+  # ====== Android SDK (macOS only): root of the Homebrew android-commandlinetools cask ======
+  # The SDK's own adb goes first, so Appium and the shell use one adb version.
+  if [[ "$DOTFILES_OS" == macos && -d /opt/homebrew/share/android-commandlinetools ]]; then
+    export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+    path=("$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" $path)
+  fi
   _zst_mark java
 
   # Add system paths

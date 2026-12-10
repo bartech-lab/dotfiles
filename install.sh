@@ -184,6 +184,11 @@ if [[ "$DRY_RUN" == false && -f "$DOTFILES_DIR/Brewfile" ]]; then
     set -e
     # pnpm and yarn shims that follow each project's packageManager pin.
     command -v corepack > /dev/null 2>&1 && corepack enable
+    # Register the keg-only Homebrew JDK for the user, so /usr/libexec/java_home (zshrc, Gradle) finds it without sudo.
+    if [[ -d /opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk ]]; then
+        mkdir -p "$HOME/Library/Java/JavaVirtualMachines"
+        ln -sfn /opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk "$HOME/Library/Java/JavaVirtualMachines/openjdk-25.jdk"
+    fi
 
     # Parse results using ripgrep if available, fallback to grep
     if command -v rg > /dev/null 2>&1; then

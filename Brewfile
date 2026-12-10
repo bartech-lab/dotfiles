@@ -77,6 +77,8 @@ brew "docker"           # Docker CLI (daemon provided by colima)
 brew "docker-compose"   # Compose plugin (wired via ~/.docker/config.json cliPluginsExtraDirs)
 brew "docker-credential-helper"  # docker-credential-osxkeychain (was bundled with Docker Desktop)
 brew "shellcheck"       # Static analysis for Bash and POSIX sh scripts
+brew "actionlint"       # Static analysis for GitHub Actions workflows
+brew "openjdk@25"       # JDK (LTS) for Gradle and the Android SDK tools; install.sh registers it for java_home
 brew "bitwarden-cli"    # Bitwarden vault CLI
 brew "htop"             # Interactive process viewer
 brew "dockutil"         # Sets the Dock from MACOS_DOCK_APPS (macos-dock)
@@ -91,6 +93,7 @@ brew "uv"               # Python tool runner; agents skills (job-offer, intervie
 cask "font-meslo-for-powerlevel10k"  # MesloLGS NF, the WezTerm, Ghostty and p10k font
 cask "brave-browser"            # Privacy-focused browser
 cask "android-platform-tools"   # ADB, fastboot for Android development
+cask "android-commandlinetools" # Android SDK manager (sdkmanager, avdmanager); SDK root is ANDROID_HOME, set in zshrc
 cask "ghostty"                  # Modern terminal emulator (GPU-accelerated)
 cask "wezterm@nightly"                 # GPU terminal and multiplexer; archpc runs wezterm-nightly-bin, upgrade both the same day or the mux link breaks
 cask "hammerspoon"              # Hotkeys and automation; autoclicker on Cmd+Option+. (config/hammerspoon)
