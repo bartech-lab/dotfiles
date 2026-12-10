@@ -19,7 +19,9 @@ trap 'rm -rf "$WORK"' EXIT
 for t in $tests; do
   [[ -f $t ]] || { print -u2 -- "no such test: $t"; failed+=(${t:t}); continue }
   start=$SECONDS
-  (cd "$WORK" && timeout --kill-after=10 $LIMIT zsh "$t")
+  # Detach from any controlling PTY: macOS zsh process substitutions (< <(...))
+  # hang when timeout moves the child into a background process group on a PTY.
+  (cd "$WORK" && python3 -c 'import subprocess, sys; sys.exit(subprocess.call(sys.argv[1:], start_new_session=True))' timeout --kill-after=10 $LIMIT zsh "$t")
   rc=$?
   if (( rc == 124 || rc == 137 )); then
     print -u2 -- "TIMEOUT after ${LIMIT}s: ${t:t}"
