@@ -741,6 +741,17 @@ if [[ "$DOTFILES_OS" == macos ]]; then
     fi
 fi
 
+# Finicky (macOS): link router rules; the rules file is private because it names work domains
+FINICKY_CONFIG="$HOME/.agents/repos/dotfiles/finicky.js"
+if [[ "$DOTFILES_OS" == macos && -f "$FINICKY_CONFIG" ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  → Would link: ~/.finicky.js → $FINICKY_CONFIG"
+    else
+        ln -sfn "$FINICKY_CONFIG" "$HOME/.finicky.js"
+        echo "✓ Linked Finicky config"
+    fi
+fi
+
 # Ghostty XDG config (in addition to macOS path)
 XDG_GHOSTTY_DIR="$HOME/.config/ghostty"
 XDG_GHOSTTY_CONFIG="$XDG_GHOSTTY_DIR/config"

@@ -107,6 +107,7 @@ cask "bruno"                    # API client
 cask "coteditor"                # Plain-text editor
 cask "dbeaver-community"        # Database client
 cask "filen"                    # Encrypted cloud sync
+cask "finicky"                  # Link router: picks the browser per URL (rules in ~/.agents/repos/dotfiles/finicky.js)
 cask "google-chrome"            # Browser for testing
 cask "imageoptim"               # Image optimizer GUI
 cask "pinta"                    # Image editor
