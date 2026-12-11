@@ -301,7 +301,8 @@ if (( ! STATUS_MODE )) && [[ "$BOOT_GRACE" =~ ^[0-9]+$ ]] && (( BOOT_GRACE > 0 )
 fi
 
 # Covers units outside the label list, such as system services. app-* are desktop
-# apps: `gaming on` stops them, and Discord crashes on the way out.
+# apps: `gaming on` stops them, and Discord crashes on the way out. run-p<pid>-i<n> is
+# an interactive run0 command, whose caller already saw it fail.
 check_failed_units() {
     local scope name unit output found args
     for scope in system user; do
@@ -315,7 +316,7 @@ check_failed_units() {
         fi
         found=0
         while read -r unit _; do
-            [[ -z "$unit" || "$unit" == app-* ]] && continue
+            [[ -z "$unit" || "$unit" == app-* || "$unit" =~ ^run-p[0-9]+-i[0-9]+\.service$ ]] && continue
             grep -qxF -- "$unit" "$LABELS_FILE" && continue
             # A jobrun unit is judged by its job record, which knows whether jobrun already alerted.
             [[ -f "$JOBS_DIR/${unit%.service}.status" ]] && continue

@@ -515,6 +515,17 @@ rc=0
 out=$(hb --status) || rc=$?
 assert_eq "$rc" 2 'a unit with app- inside its name is not a desktop app'
 
+echo "== failed units: an interactive run0 command is ignored, a scheduled transient unit is not"
+reset
+unit_line 'run-p4123566-i50204375.service' > "$FAILED_UNITS.system"
+rc=0
+hb --status > /dev/null || rc=$?
+assert_eq "$rc" 0 'a failed run0 command must stay healthy'
+unit_line 'run-u42.service' >> "$FAILED_UNITS.system"
+rc=0
+hb --status > /dev/null || rc=$?
+assert_eq "$rc" 2 'a failed systemd-run unit is a scheduled job and must fail'
+
 echo "== failed units: a unit in the label list is not reported twice"
 reset
 printf 'down.service\n' > "$CONF_DIR/monitored-labels.conf"
