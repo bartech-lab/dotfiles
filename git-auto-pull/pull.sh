@@ -50,7 +50,7 @@ notify_divergence() {
     local seen_dir="$CONFIG_DIR/diverged-notified.d" seen tmp
     seen="$seen_dir/$(printf '%s %s' "$repo_path" "$branch_name" | cksum | cut -d' ' -f1)"
     grep -qxF "$key" "$seen" 2>/dev/null && return 0
-    [[ -x "$ops_bin" ]] || return 0
+    [[ -x "$ops_bin" ]] || return 1
     local ahead behind
     ahead=$(git rev-list --count "$remote_sha..$local_sha")
     behind=$(git rev-list --count "$local_sha..$remote_sha")
@@ -60,7 +60,9 @@ notify_divergence() {
         tmp=$(mktemp "$seen_dir/.seen.XXXXXX") || return 0
         printf '%s\n' "$key" > "$tmp"
         mv "$tmp" "$seen"
+        return 0
     fi
+    return 1
 }
 
 # An app that writes through a symlink (KDE autostart, for one) leaves
@@ -278,8 +280,8 @@ process_repo() {
                 log_info "Skipped $repo_path ($branch_name): $(git rev-list --count "$REMOTE..$LOCAL") unpushed local commit(s)"
             elif (( merge_base_status == 1 )); then
                 log_error "Skipped diverged branch for $repo_path ($branch_name)"
+                # An alerted divergence passes the run, so the heartbeat does not repeat the alert.
                 notify_divergence "$repo_path" "$branch_name" "$LOCAL" "$REMOTE"
-                return 1
             else
                 log_error "Unable to compare branches for $repo_path ($branch_name)"
                 return 1
