@@ -8,7 +8,7 @@ set -u
 notify() { "${OPS:-$HOME/.local/bin/ops}" notify "$1" "$2"; }
 fail() {
   notify "privmac telemetry check failed" "$1"
-  "$HOME/.local/bin/job-status" fail privmac-telemetry-check "$1" --max-age 26
+  "$HOME/.local/bin/job-status" fail privmac-telemetry-check "$1" --max-age 50
   exit 1
 }
 
@@ -25,10 +25,16 @@ read_privmac() {
 
 # A catch-up run right after archpc boots starts before the network and tailnet are up
 # (up to 38 s after boot so far). Retry only SSH connection failures (exit 255), for about 2 min.
+# Still unreachable means privmac is asleep: skip without a record. The 50 h max age of the
+# last success alerts once two daily runs in a row are missed.
 for attempt in 1 2 3 4 5 6 7 8; do
   out="$(read_privmac)" && break
   rc=$?
-  [ "$rc" = 255 ] && [ "$attempt" -lt 8 ] || fail "SSH or log read on privmac failed (exit $rc)"
+  if [ "$rc" = 255 ] && [ "$attempt" = 8 ]; then
+    echo "privmac unreachable; skipped"
+    exit 0
+  fi
+  [ "$rc" = 255 ] || fail "SSH or log read on privmac failed (exit $rc)"
   sleep "${PRIVMAC_SSH_RETRY_DELAY:-15}"
 done
 
@@ -58,4 +64,4 @@ if [ ${#problems[@]} -gt 0 ]; then
   msg="$(printf '%s; ' "${problems[@]}")"
   fail "${msg%; }"
 fi
-"$HOME/.local/bin/job-status" ok privmac-telemetry-check --max-age 26
+"$HOME/.local/bin/job-status" ok privmac-telemetry-check --max-age 50

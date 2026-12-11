@@ -67,11 +67,16 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         self.assertIn("job-status ok privmac-telemetry-check", calls)
         self.assertEqual(len(self.tries.read_text().splitlines()), 4)
 
-    def test_privmac_unreachable_fails_after_bounded_retries(self):
+    def test_privmac_unreachable_skips_quietly_after_bounded_retries(self):
+        # privmac asleep: no alert and no record, so the 50 h max age of the last success alerts instead.
         r, calls = self.run_check(ssh_down=99)
-        self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertIn("job-status fail privmac-telemetry-check", calls)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls, "")
         self.assertEqual(len(self.tries.read_text().splitlines()), 8)
+
+    def test_success_allows_two_missed_daily_runs(self):
+        _, calls = self.run_check(lines=CLEAN_LINES)
+        self.assertIn("job-status ok privmac-telemetry-check --max-age 50", calls)
 
     def test_log_read_failure_is_not_retried(self):
         self.run_check(mode="fail")
