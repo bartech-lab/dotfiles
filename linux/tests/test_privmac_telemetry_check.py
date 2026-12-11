@@ -2,6 +2,7 @@
 Run: python3 -m unittest linux/tests/test_privmac_telemetry_check.py"""
 
 import os
+import platform
 from pathlib import Path
 import subprocess
 import tempfile
@@ -29,6 +30,7 @@ RECORD = "#!/bin/bash\necho \"$(basename \"$0\") $*\" >> \"$FAKE_CALLS\"\n"
 CLEAN_LINES = "2026-12-01 14:20:01 SubmitDiagInfo optIn: OUT\n2026-12-01 14:20:02 SubmitDiagInfo after 0 job(s)"
 
 
+@unittest.skipUnless(platform.system() == "Linux", "privmac-telemetry-check runs only on archpc (GNU date)")
 class PrivmacTelemetryCheck(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
