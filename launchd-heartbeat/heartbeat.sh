@@ -43,6 +43,7 @@ MAX_LOG_BYTES="${HEARTBEAT_MAX_LOG_BYTES:-1048576}"
 PAUSE_FILE="${HEARTBEAT_PAUSE_FILE:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/heartbeat-pause}"
 BOOT_GRACE="${HEARTBEAT_BOOT_GRACE:-300}"
 UPTIME_FILE="${HEARTBEAT_UPTIME_FILE:-/proc/uptime}"
+HOLD_GRACE="${HEARTBEAT_HOLD_GRACE:-7200}"
 
 if ! mkdir -p "$CONFIG_DIR"; then
     printf 'Error: unable to create log directory: %s\n' "$CONFIG_DIR" >&2
@@ -119,11 +120,13 @@ check_job_record() {
     echo "ok last_success=${last_success:-none}"
 }
 
+# jobrun deletes the .deferred file on its first run after the deadline and sends the alert
+# itself, so the heartbeat waits HOLD_GRACE past the deadline for that run.
 job_alert_handled() {
     local deadline
     [[ -e "$JOBS_DIR/$1.alerted" ]] && return 0
     deadline=$(cat "$JOBS_DIR/$1.deferred" 2>/dev/null)
-    [[ "$deadline" =~ ^[0-9]+$ ]] && (( $(date +%s) < deadline ))
+    [[ "$deadline" =~ ^[0-9]+$ ]] && (( $(date +%s) < deadline + HOLD_GRACE ))
 }
 
 problem_labels=""

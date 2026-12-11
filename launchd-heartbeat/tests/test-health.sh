@@ -355,7 +355,12 @@ reset
 write_record archive "last_failure=$((now - 60))" "last_success=$((now - 86400))" 'reason=exit 1: EAI_AGAIN'
 echo "$((now - 1))" > "$JOB_DIR/archive.deferred"
 heartbeat
-assert_contains "$NOTIFY_LOG" 'archive (failed)' 'a failure whose hold expired must alert'
+assert_eq "$(notify_count)" 0 'a hold that just expired must leave the alert to the next jobrun run'
+reset
+write_record archive "last_failure=$((now - 60))" "last_success=$((now - 86400))" 'reason=exit 1: EAI_AGAIN'
+echo "$((now - 7201))" > "$JOB_DIR/archive.deferred"
+heartbeat
+assert_contains "$NOTIFY_LOG" 'archive (failed)' 'a hold expired 2 h ago with no jobrun run since must alert'
 reset
 write_record archive "last_failure=$((now - 60))" "last_success=$((now - 86400))" 'reason=exit 1: EAI_AGAIN'
 echo 'soon' > "$JOB_DIR/archive.deferred"
