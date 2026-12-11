@@ -170,6 +170,19 @@ run_pull || fail 'a divergence its own alert reported must not fail the run, or 
 run_pull || true
 assert_eq 1 "$(grep -c 'diverged-repo diverged' "$ALERTS")" 'a divergence must alert exactly once across runs'
 assert_contains "$ALERTS" 'main: 2 local, 1 remote commit(s)' 'the alert must give ahead and behind counts'
+DIVERGED_RECORD="$TEST_HOME/.local/state/jobs/git-auto-pull-diverged"
+assert_contains "$DIVERGED_RECORD.status" 'reason=diverged-repo (main)' 'a diverged repo must stay listed in the health status'
+[[ -e "$DIVERGED_RECORD.alerted" ]] || fail 'the health status entry must not send a second alert'
+git -C "$DIVERGED_REPO" reset --quiet --hard origin/main
+run_pull || fail 'a resolved divergence must pass'
+[[ ! -e "$DIVERGED_RECORD.status" && ! -e "$DIVERGED_RECORD.alerted" ]] || fail 'a resolved divergence must leave the health status'
+git -C "$DIVERGED_REPO" reset --quiet --hard HEAD~1
+commit_file "$DIVERGED_REPO" local-only-3.txt local-only-3 local-only-3
+run_pull || true
+mv "$DIVERGED_REPO" "$TEST_ROOT/diverged-repo.moved"
+run_pull || true
+[[ ! -e "$DIVERGED_RECORD.status" ]] || fail 'a deleted diverged repo must leave the health status'
+mv "$TEST_ROOT/diverged-repo.moved" "$DIVERGED_REPO"
 RACE_REMOTE="$TEST_ROOT/race-remote.git"
 git clone --quiet --bare "$REMOTE" "$RACE_REMOTE"
 for n in 1 2 3 4 5 6 7 8; do

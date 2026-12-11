@@ -44,6 +44,32 @@ JOB_STATUS_BIN="${JOB_STATUS_BIN:-$HOME/.local/bin/job-status}"
 HOST_MAX_AGE_HOURS=96
 unreachable_skips=0
 
+# Each diverged repo keeps a marker until a run sees it clean. publish_diverged lists
+# them in the heartbeat's health status, already marked as alerted, so it never re-alerts.
+DIVERGED_DIR="$CONFIG_DIR/diverged.d"
+DIVERGED_RECORD="${JOB_STATUS_DIR:-$HOME/.local/state/jobs}/git-auto-pull-diverged"
+
+diverged_marker() {
+    printf '%s/%s' "$DIVERGED_DIR" "$(printf '%s %s' "$1" "$2" | cksum | cut -d' ' -f1)"
+}
+
+publish_diverged() {
+    local marker repo branch list=""
+    for marker in "$DIVERGED_DIR"/*; do
+        [[ -f "$marker" ]] || continue
+        read -r repo branch < "$marker"
+        [[ -d "$repo/.git" ]] || { rm -f "$marker"; continue; }
+        list="${list}${list:+, }${repo##*/} ($branch)"
+    done
+    if [[ -z "$list" ]]; then
+        rm -f "$DIVERGED_RECORD.status" "$DIVERGED_RECORD.alerted"
+        return 0
+    fi
+    mkdir -p "$(dirname "$DIVERGED_RECORD")"
+    printf 'last_failure=%s\nreason=%s\n' "$(date +%s)" "$list; rebase by hand" > "$DIVERGED_RECORD.status"
+    : > "$DIVERGED_RECORD.alerted"
+}
+
 notify_divergence() {
     local repo_path="$1" branch_name="$2" local_sha="$3" remote_sha="$4"
     local key="$repo_path $branch_name $local_sha $remote_sha" ops_bin="${OPS_BIN:-$HOME/.agents/ops/bin/ops}"
@@ -244,6 +270,8 @@ process_repo() {
         return 1
     fi
 
+    rm -f "$(diverged_marker "$repo_path" "$branch_name")"
+
     if [[ -z "$LOCAL" ]]; then
         if git update-ref "refs/heads/$branch_name" "$REMOTE" 2>/dev/null; then
             log_info "Created local branch $branch_name for $repo_path"
@@ -280,6 +308,8 @@ process_repo() {
                 log_info "Skipped $repo_path ($branch_name): $(git rev-list --count "$REMOTE..$LOCAL") unpushed local commit(s)"
             elif (( merge_base_status == 1 )); then
                 log_error "Skipped diverged branch for $repo_path ($branch_name)"
+                mkdir -p "$DIVERGED_DIR"
+                printf '%s %s\n' "$repo_path" "$branch_name" > "$(diverged_marker "$repo_path" "$branch_name")"
                 # An alerted divergence passes the run, so the heartbeat does not repeat the alert.
                 notify_divergence "$repo_path" "$branch_name" "$LOCAL" "$REMOTE"
             else
@@ -414,6 +444,7 @@ if (( failed_count > 0 )); then
 fi
 
 check_dotfiles_dirty
+publish_diverged
 
 log_info "Completed git auto-pull: repositories=$completed_count/$repo_count setup_failures=$setup_failures repo_failures=$failed_count unreachable_skips=$unreachable_skips status=$run_status"
 exit "$run_status"
