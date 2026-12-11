@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "bin" / "privmac-telemetry-check"
@@ -18,6 +19,7 @@ script="${@: -1}"
 exec bash -c "${script//\\/usr\\/bin\\/log/$FAKE_LOG}"
 """
 FAKE_LOG = """#!/bin/bash
+echo "$*" >> "$FAKE_LOG_ARGS"
 [ "$FAKE_LOG_MODE" = fail ] && exit 1
 [ -n "$FAKE_LOG_LINES" ] && printf '%s\\n' "$FAKE_LOG_LINES"
 exit 0
@@ -46,8 +48,20 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         self.calls = base / "calls.txt"
         self.env = {**os.environ, "HOME": str(base), "PATH": f"{base / 'bin'}:{os.environ['PATH']}",
                     "OPS": str(base / "ops"), "FAKE_LOG": str(base / "fakelog"), "FAKE_CALLS": str(self.calls),
-                    "FAKE_SSH_TRIES": str(base / "ssh-tries.txt"), "PRIVMAC_SSH_RETRY_DELAY": "0"}
+                    "FAKE_SSH_TRIES": str(base / "ssh-tries.txt"), "PRIVMAC_SSH_RETRY_DELAY": "0",
+                    "FAKE_LOG_ARGS": str(base / "log-args.txt")}
         self.tries = base / "ssh-tries.txt"
+        self.log_args = base / "log-args.txt"
+        self.record = base / ".local" / "state" / "jobs" / "privmac-telemetry-check.status"
+
+    def write_record(self, attempt_hours_ago, success_hours_ago):
+        now = int(time.time())
+        self.record.parent.mkdir(parents=True, exist_ok=True)
+        self.record.write_text(f"last_attempt={now - attempt_hours_ago * 3600}\n"
+                               f"last_success={now - success_hours_ago * 3600}\nmax_age_hours=50\n")
+
+    def window(self):
+        return self.log_args.read_text().split("--last ")[1].split()[0]
 
     def run_check(self, mode="ok", lines="", ssh_down=0):
         env = {**self.env, "FAKE_LOG_MODE": mode, "FAKE_LOG_LINES": lines, "FAKE_SSH_DOWN": str(ssh_down)}
@@ -97,6 +111,37 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         r, calls = self.run_check(lines="2026-12-01 14:20:01 SubmitDiagInfo optIn: IN\n2026-12-01 14:20:02 SubmitDiagInfo after 2 job(s)")
         self.assertEqual(r.returncode, 1)
         self.assertIn("SENT REPORTS", calls)
+
+
+    def test_without_a_record_reads_one_day(self):
+        self.run_check(lines=CLEAN_LINES)
+        self.assertEqual(self.window(), "25h")
+
+    def test_reads_back_to_the_last_success_so_skipped_days_are_checked(self):
+        self.write_record(attempt_hours_ago=72, success_hours_ago=72)
+        self.run_check(lines=CLEAN_LINES)
+        self.assertEqual(self.window(), "73h")
+
+    def test_read_back_is_capped_at_a_week(self):
+        self.write_record(attempt_hours_ago=720, success_hours_ago=720)
+        self.run_check(lines=CLEAN_LINES)
+        self.assertEqual(self.window(), "168h")
+
+    def test_a_check_done_earlier_today_is_not_repeated(self):
+        # Hourly retries until 23:30: once a run reached privmac, later runs that day must not re-alert.
+        self.write_record(attempt_hours_ago=0, success_hours_ago=30)
+        r, calls = self.run_check(lines=CLEAN_LINES)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls, "")
+        self.assertFalse(self.tries.exists())
+
+    def test_an_upload_on_a_skipped_day_is_caught_behind_a_clean_day(self):
+        lines = ("2026-12-01 14:20:01 SubmitDiagInfo optIn: IN\n2026-12-01 14:20:02 SubmitDiagInfo after 2 job(s)\n"
+                 + CLEAN_LINES.replace("2026-12-01", "2026-12-02"))
+        r, calls = self.run_check(lines=lines)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("SENT REPORTS", calls)
+        self.assertIn("2026-12-01", calls)
 
 
 if __name__ == "__main__":

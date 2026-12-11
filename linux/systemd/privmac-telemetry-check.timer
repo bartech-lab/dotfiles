@@ -1,8 +1,8 @@
 [Unit]
-Description=Run the privmac telemetry check daily, after its 14:20 diagnostics run
+Description=Run the privmac telemetry check hourly 15:30-23:30 until one run reaches privmac
 
 [Timer]
-OnCalendar=*-*-* 15:30
+OnCalendar=*-*-* 15..23:30
 Persistent=true
 
 [Install]

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Daily at 15:30 (privmac-telemetry-check.timer): did privmac upload diagnostics to Apple in
-# the last 25 h (one 14:20 run), and is its advertising identifier off? Notifies only when something is wrong;
-# job-status records each run.
+# Hourly 15:30-23:30 (privmac-telemetry-check.timer), once a day: did privmac upload diagnostics
+# to Apple since the last successful check (at least 25 h, one 14:20 run; at most a week), and is
+# its advertising identifier off? Notifies only when something is wrong; job-status records each run.
 # Reads the system log, not DiagnosticMessagesHistory.plist: that file is root-only, and its
 # LastFullSubmissionCalled date moves every day even with sharing off.
 set -u
@@ -12,11 +12,28 @@ fail() {
   exit 1
 }
 
+record="$HOME/.local/state/jobs/privmac-telemetry-check.status"
+last_attempt="$(sed -n 's/^last_attempt=//p' "$record" 2>/dev/null)"
+last_success="$(sed -n 's/^last_success=//p' "$record" 2>/dev/null)"
+now="$(date +%s)"
+# The first run since 15:00 that reached privmac settles the day; later hourly runs stop here.
+day_start="$(date -d 'today 15:00' +%s)"
+(( now < day_start )) && day_start="$(date -d 'yesterday 15:00' +%s)"
+if [[ "$last_attempt" =~ ^[0-9]+$ ]] && (( last_attempt >= day_start )); then
+  exit 0
+fi
+hours=25
+if [[ "$last_success" =~ ^[0-9]+$ ]]; then
+  hours=$(( (now - last_success + 3599) / 3600 + 1 ))
+  (( hours < 25 )) && hours=25
+  (( hours > 168 )) && hours=168
+fi
+
 read_privmac() {
   timeout 600 ssh -o ConnectTimeout=20 mac '
   a=$(defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null) || a=unreadable
   echo "adid=$a"
-  l=$(/usr/bin/log show --last 25h --style compact \
+  l=$(/usr/bin/log show --last '"$hours"'h --style compact \
     --predicate "process == \"SubmitDiagInfo\" AND (eventMessage CONTAINS \"optIn:\" OR eventMessage CONTAINS \"job(s)\" OR eventMessage CONTAINS \"sent request\")" 2>/dev/null) || exit 1
   printf "%s\n" "$l" | grep -E "optIn:|job\(s\)|sent request"
   [ $? -le 1 ]  # grep exits 1 when no daily run fell in the window; that is not a failure
@@ -25,8 +42,8 @@ read_privmac() {
 
 # A catch-up run right after archpc boots starts before the network and tailnet are up
 # (up to 38 s after boot so far). Retry only SSH connection failures (exit 255), for about 2 min.
-# Still unreachable means privmac is asleep: skip without a record. The 50 h max age of the
-# last success alerts once two daily runs in a row are missed.
+# Still unreachable means privmac is asleep: skip without a record. The next hourly run retries,
+# and the 50 h max age of the last success alerts once two whole days are missed.
 for attempt in 1 2 3 4 5 6 7 8; do
   out="$(read_privmac)" && break
   rc=$?
@@ -39,8 +56,8 @@ for attempt in 1 2 3 4 5 6 7 8; do
 done
 
 adid="$(sed -n 's/^adid=//p' <<<"$out")"
-optin="$(grep -o -E "optIn: [A-Z]+" <<<"$out" | tail -1 | cut -d' ' -f2)"
-jobs="$(grep -o -E "after [0-9]+ job" <<<"$out" | tail -1 | cut -d' ' -f2)"
+# The window can hold several daily runs: any one that opted in or sent jobs is a problem.
+bad="$(grep -E "optIn: [A-Z]+|after [0-9]+ job" <<<"$out" | grep -vE "optIn: OUT|after 0 job" | head -1)"
 when="$(grep -E "job\(s\)" <<<"$out" | tail -1 | cut -c1-16)"
 # The opt-in line covers only the main flow; resource and stall reports go up in a
 # separate request with a body, so count uploaded bytes too.
@@ -52,10 +69,9 @@ case "$adid" in
   unreadable) problems+=("ad identifier could not be read") ;;
   *) problems+=("ad identifier SWITCHED BACK ON ($adid)") ;;
 esac
-if [ -z "$optin" ] || [ -z "$jobs" ]; then
-  : # no daily run in the window: the upload is blocked or did not happen
-elif [ "$optin" != OUT ] || [ "$jobs" != 0 ]; then
-  problems+=("diagnostics SENT REPORTS: optIn $optin, $jobs job(s) ($when)")
+# No daily run in the window means the upload is blocked or did not happen: not a problem.
+if [ -n "$bad" ]; then
+  problems+=("diagnostics SENT REPORTS: ${bad:0:120}")
 elif [ "$sent" != 0 ]; then
   problems+=("diagnostics UPLOADED $sent bytes despite opt-out ($when)")
 fi
