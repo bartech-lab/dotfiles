@@ -881,11 +881,20 @@ config_symlinks "$DOTFILES_DIR/config/gh/config.yml" "$HOME/.config/gh/config.ym
 # Haruna: startup command that raises the volume slider cap to 200%
 if [[ "$DOTFILES_OS" == linux ]]; then
     config_symlinks "$DOTFILES_DIR/config/haruna/custom-commands.conf" "$HOME/.config/haruna/custom-commands.conf" "Haruna custom commands"
-    # Keep the window size the user chose instead of shrinking it to each video.
-    # Written per key: Haruna rewrites haruna.conf itself, so it cannot be a symlink.
+    # KWin rule: open Haruna at 1600x900, centered. On Wayland Haruna ignores its own
+    # window-size settings and always opens at 1000x600. Written per key: kwinrulesrc
+    # holds other rules, so it cannot be a symlink.
     if command -v kwriteconfig6 >/dev/null; then
-        kwriteconfig6 --file haruna/haruna.conf --group General --key ResizeWindowToVideo false
-        kwriteconfig6 --file haruna/haruna.conf --group General --key RememberWindowGeometry true
+        for kv in "Description=Haruna: open at 1600x900, centered" wmclass=haruna wmclassmatch=2 \
+                  types=1 size=1600,900 sizerule=3 placement=5 placementrule=2; do
+            kwriteconfig6 --file kwinrulesrc --group haruna-size --key "${kv%%=*}" "${kv#*=}"
+        done
+        rules=$(kreadconfig6 --file kwinrulesrc --group General --key rules)
+        if [[ ",${rules}," != *",haruna-size,"* ]]; then
+            rules=${rules:+${rules},}haruna-size
+            kwriteconfig6 --file kwinrulesrc --group General --key rules "$rules"
+            kwriteconfig6 --file kwinrulesrc --group General --key count "$(tr ',' '\n' <<<"$rules" | grep -c .)"
+        fi
     fi
 fi
 
