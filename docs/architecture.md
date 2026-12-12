@@ -30,6 +30,7 @@ dotfiles/
 │   ├── ghostty/config
 │   ├── git/gitconfig
 │   ├── git/gitignore_global  # Global Git ignore rules
+│   ├── haruna/custom-commands.conf  # Haruna startup commands (volume cap 200%)
 │   ├── iina/mpv.conf
 │   ├── mac-settings-diff/ignore  # Keys macOS rewrites itself, skipped by scripts/mac-settings-diff since-last
 │   ├── macos-apps/           # App settings as defaults plists, one per domain (scripts/macos-app-settings.py)

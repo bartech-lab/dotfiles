@@ -878,6 +878,11 @@ config_symlinks "$DOTFILES_DIR/config/bottom/bottom.toml" "$HOME/.config/bottom/
 # GitHub CLI
 config_symlinks "$DOTFILES_DIR/config/gh/config.yml" "$HOME/.config/gh/config.yml" "gh config"
 
+# Haruna: startup command that raises the volume slider cap to 200%
+if [[ "$DOTFILES_OS" == linux ]]; then
+    config_symlinks "$DOTFILES_DIR/config/haruna/custom-commands.conf" "$HOME/.config/haruna/custom-commands.conf" "Haruna custom commands"
+fi
+
 # Spicetify extensions. noHomeRedirect.js is the one enabled (Liked Songs at start, no Home redirect).
 # The links alone do not activate anything: run `bash ~/dotfiles/scripts/spicetify-setup.sh` once.
 config_symlinks "$DOTFILES_DIR/config/spicetify/Extensions/startLikedSongs.js" "$HOME/.config/spicetify/Extensions/startLikedSongs.js" "spicetify startLikedSongs extension"
