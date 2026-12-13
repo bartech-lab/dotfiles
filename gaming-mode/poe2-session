@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# poe2-session — start Path of Exile 2 with game mode on and the session
-# recorder running. The desktop icon runs this.
+# poe2-session — start Path of Exile 2 with game mode on. The desktop icon
+# runs this. To record sessions again, swap "play" for "record --launch".
 #
 # While the game runs the bottom Plasma panel dodges windows; its old setting
 # comes back at exit. Game mode is switched off at exit only if this launch
@@ -36,4 +36,4 @@ restore_panel() { [[ -n "$orig_hiding" ]] && panel "$orig_hiding" >/dev/null; }
 trap restore_panel EXIT
 
 # The lock must not leak into Lutris, which can outlive the game.
-"$GAMING" run -- "$GAMELOG" record --launch 8>&-
+"$GAMING" run -- "$GAMELOG" play 8>&-

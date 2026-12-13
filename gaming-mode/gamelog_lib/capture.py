@@ -556,12 +556,16 @@ def write_json(path, data):
     Path(path).write_text(json.dumps(data, indent=1, sort_keys=True) + '\n')
 
 
-def record(launch):
+def launch():
+    subprocess.Popen(LAUNCH, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+
+
+def record(launch_game):
     """Record one session. Returns the session directory, or None when no game started."""
     started = time.time()
     position = log_position()
-    if launch:    # first, so that nothing below can keep the game from starting
-        subprocess.Popen(LAUNCH, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+    if launch_game:    # first, so that nothing below can keep the game from starting
+        launch()
     session = SESSIONS/time.strftime('%Y%m%d-%H%M%S', time.localtime(started))
     session.mkdir(parents=True, mode=0o700)
     INCOMING.mkdir(parents=True, exist_ok=True)
@@ -687,3 +691,17 @@ def install_env():
     if new != text:
         config.write_text(new)
     print(f'{config.name}: MANGOHUD=1, MANGOHUD_CONFIGFILE={MANGO_CONF}')
+
+
+def uninstall_env():
+    """Undo install_env: PoE2 starts without MangoHud again."""
+    from . import lutris_env
+    config = lutris_config()
+    if not config:
+        raise SystemExit(f'no Lutris config for {LUTRIS_SLUG} in {LUTRIS_GAMES}')
+    text = config.read_text()
+    new = lutris_env.set_env(lutris_env.set_env(text, 'MANGOHUD', None), 'MANGOHUD_CONFIGFILE', None)
+    new = re.sub(r'^(  env:)\n(?!    )', r'\1 {}\n', new, flags=re.M)    # an empty env: reads as null
+    if new != text:
+        config.write_text(new)
+    print(f'{config.name}: MANGOHUD and MANGOHUD_CONFIGFILE removed')

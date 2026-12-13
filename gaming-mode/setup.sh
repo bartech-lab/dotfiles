@@ -49,7 +49,7 @@ else
 fi
 
 echo "Installed: ~/.local/bin/gaming, ~/.config/gaming/apps.conf, gaming-toggle.desktop"
-echo "PoE2 recorder: point the game's desktop icon at ~/.local/bin/poe2-session, then run: gamelog install-env"
+echo "PoE2: point the game's desktop icon at ~/.local/bin/poe2-session"
 if ! sudo -n -l /usr/bin/systemctl stop docker.service >/dev/null 2>&1; then
     echo "Docker is skipped until you install the sudoers rule:"
     echo "  sudo install -m 440 $SRC_DIR/sudoers.example /etc/sudoers.d/gaming-docker && sudo visudo -c"

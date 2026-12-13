@@ -92,7 +92,7 @@ wait_for_file() { # file, tries of 0.1 s
   return 1
 }
 
-EXPECT_OK() { echo "SWITCH GAMING:run -- $POE2_GAMELOG record --launch RESTORE:$1"; }
+EXPECT_OK() { echo "SWITCH GAMING:run -- $POE2_GAMELOG play RESTORE:$1"; }
 
 # --- 1. normal run, two different previous modes
 for prev in autohide none; do

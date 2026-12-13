@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Record and analyse Path of Exile 2 sessions.
 
+  gamelog play                start the game through Lutris and wait until it exits; records nothing
   gamelog record [--launch]   record until the game exits, then write the report and notify
                               (--launch starts the game through Lutris)
   gamelog list                recorded sessions
@@ -9,9 +10,10 @@
   gamelog next                what is worth testing next, and why; nothing is applied
   gamelog backfill            count crashes, disconnects and memory warnings in the game's existing log
   gamelog install-env         make Lutris start PoE2 with the frame-logging MangoHud config
+  gamelog uninstall-env       remove that MangoHud config from Lutris again
   gamelog prune               apply the retention rules now
 
-Started by poe2-session, the desktop icon's command. Data: ~/.local/state/gaming/poe2/.
+poe2-session, the desktop icon's command, runs play. Data: ~/.local/state/gaming/poe2/.
 The tool only reads: the game's log and config, OS counters, MangoHud's frame log.
 """
 import json
@@ -74,10 +76,14 @@ def backfill():
 
 def main(argv):
     command, rest = (argv[1] if len(argv) > 1 else ''), argv[2:]
+    if command == 'play' and not rest:
+        capture.launch()
+        capture.wait_until_gone()
+        return 0
     if command == 'record' and rest in ([], ['--launch']):
         # This process holds game mode on, so whatever fails here must not end before the game does.
         try:
-            session = capture.record(launch=bool(rest))
+            session = capture.record(launch_game=bool(rest))
         except Exception as error:
             capture.notify('PoE2 recorder', f'Recording failed ({type(error).__name__}: {error}). The game is not affected; this session has no data.', 4)
             capture.wait_until_gone()
@@ -135,6 +141,9 @@ def main(argv):
         return 0
     if command == 'install-env' and not rest:
         capture.install_env()
+        return 0
+    if command == 'uninstall-env' and not rest:
+        capture.uninstall_env()
         return 0
     if command == 'prune' and not rest:
         capture.prune()

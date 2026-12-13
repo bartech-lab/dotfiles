@@ -29,8 +29,12 @@ Lutris reads environment variables from `system: env:`. It ignores `game: env:`.
 ## Path of Exile 2 session recorder
 
 The game's desktop icon runs `poe2-session`. It switches game mode on, starts the game
-through Lutris, records until the game exits, then switches game mode off (unless it was
-already on), writes a report and sends `ops notify` with three numbers and the report path.
+through Lutris with `gamelog play`, waits until the game exits, then switches game mode off
+(unless it was already on). It records nothing.
+
+Recording is off since 2026-12-13: the settings were settled. To record again, change `play`
+to `record --launch` in `poe2-session` and run `gamelog install-env`. A recorded session then
+ends with a report and an `ops notify` with three numbers and the report path.
 Nothing runs between sessions.
 
 | Command | Effect |
@@ -40,7 +44,9 @@ Nothing runs between sessions.
 | `gamelog compare` | current settings against the previous ones; needs 30 minutes of play in 5 area visits each |
 | `gamelog next` | what is worth testing next and why; nothing is applied |
 | `gamelog backfill` | crashes, disconnects and memory warnings in the game's old log |
+| `gamelog play` | start the game and wait until it exits; records nothing |
 | `gamelog install-env` | once: make Lutris start the game with the frame-logging MangoHud config |
+| `gamelog uninstall-env` | remove that MangoHud config from Lutris |
 
 Each session is a directory in `~/.local/state/gaming/poe2/sessions/`:
 

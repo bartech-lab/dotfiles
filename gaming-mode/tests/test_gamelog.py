@@ -1037,9 +1037,10 @@ FLAT_INI = 'renderer_type=Vulkan\nvsync=Off\npassword=MARKFLATPASS\nsome_plain_k
 class Sim2(Sim):
     """Sim with a scripted launch stub (own op set, output detached) and exact start/end times."""
 
-    def __init__(self, base, name, ops, timeout=40, **env):
+    def __init__(self, base, name, ops, timeout=40, args=('record', '--launch'), **env):
         super().__init__(base, name, ops, **env)
         self.timeout = timeout
+        self.args = list(args)
         self.exe('fakegame.py', FAKE2)
         self.exe('launch.sh', f'#!/bin/bash\nexec >/dev/null 2>&1\nexec {sys.executable} {self.root}/fakegame.py\n')
         self.env_over.setdefault('GAMELOG_LAUNCH', self.root / 'launch.sh')
@@ -1052,7 +1053,7 @@ class Sim2(Sim):
 
     def _run(self):
         t0 = time.time()
-        p = subprocess.Popen([GAMELOG, 'record', '--launch'], env=self.env(), cwd=self.root,
+        p = subprocess.Popen([GAMELOG] + self.args, env=self.env(), cwd=self.root,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
             self.out, self.err = p.communicate(timeout=self.timeout)
@@ -1094,6 +1095,10 @@ class RecorderRobustness(unittest.TestCase):
         S['forever'] = Sim2(cls.tmp, 'forever', [], timeout=8, GAMELOG_LAUNCH='/bin/true',
                             GAMELOG_START_WAIT='0.2', GAMELOG_START_WAIT_MAX='0.8')
         write_proc(S['forever'].root, 777, 'lutris-wrapper', ['lutris-wrapper: Path of Exile 2'])
+        # R6: play launches and waits behind a slow launcher, records nothing
+        S['play'] = Sim2(cls.tmp, 'play', [['xproc', 900, LAUNCHER_LUTRIS], ['sleep', 1.2], ['xproc', 4242, GAME_PROC],
+                                           ['sleep', 1.0], ['rmproc', 4242], ['mark', 'removed'], ['rmproc', 900]],
+                         args=('play',), GAMELOG_START_WAIT='0.3')
         # R3: the session directory cannot be created
         S['fail'] = Sim2(cls.tmp, 'fail', [['mark', 'launched'], ['xproc', 4242, GAME_PROC], ['sleep', 1.0],
                                            ['rmproc', 4242], ['mark', 'removed']])
@@ -1167,6 +1172,15 @@ class RecorderRobustness(unittest.TestCase):
         self.assertGreaterEqual(s.t_end, removed - 0.05, 'gamelog exited while the game was still running')
         failed = [n for n in s.prio4() if any('Recording failed' in a for a in n)]
         self.assertEqual(len(failed), 1, s.notes())
+
+    # ---- R6
+    def test_play_waits_for_the_game_to_exit_and_records_nothing(self):
+        s = self.S['play']
+        removed = s.mark('removed')
+        self.assertIsNotNone(removed, 'the game never ended')
+        self.assertEqual(s.rc, 0, s.err)
+        self.assertGreaterEqual(s.t_end, removed - 0.05, 'gamelog exited while the game was still running')
+        self.assertEqual(s.sessions(), [])
 
     # ---- R4
     def kept(self, key):
@@ -1301,6 +1315,18 @@ class Cli(CapCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(sorted(p.name for p in (self.root / 'lutris').iterdir()), ['other-game.yml'])
         self.assertEqual((self.root / 'lutris' / 'other-game.yml').read_text(), 'name: x\n')
+
+    def test_uninstall_env_removes_only_mangohud_and_keeps_env_a_mapping(self):
+        text = ("game:\n  env: {}\n  exe: g.exe\nsystem:\n  env:\n    MANGOHUD: '1'\n"
+                "    MANGOHUD_CONFIGFILE: /c.conf\n  gamemode: true\nversion: x\n")
+        y = self.lutris(text)
+        r = self.run_cli('uninstall-env')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(y.read_text(), "game:\n  env: {}\n  exe: g.exe\nsystem:\n  env: {}\n  gamemode: true\nversion: x\n")
+        y = self.lutris(YML)
+        self.assertEqual(self.run_cli('install-env').returncode, 0)
+        self.assertEqual(self.run_cli('uninstall-env').returncode, 0)
+        self.assertEqual(y.read_text(), YML.replace("    MANGOHUD_CONFIGFILE: '/old/path.conf'\n", ''))
 
     # ---- prune
     def age_session(self, days, frames=b'F' * 400):
