@@ -881,12 +881,6 @@ config_symlinks "$DOTFILES_DIR/config/gh/config.yml" "$HOME/.config/gh/config.ym
 # Haruna: startup command that raises the volume slider cap to 200%
 if [[ "$DOTFILES_OS" == linux ]]; then
     config_symlinks "$DOTFILES_DIR/config/haruna/custom-commands.conf" "$HOME/.config/haruna/custom-commands.conf" "Haruna custom commands"
-    # Keep the window size the user chose instead of shrinking it to each video.
-    # Written per key: Haruna rewrites haruna.conf itself, so it cannot be a symlink.
-    if command -v kwriteconfig6 >/dev/null; then
-        kwriteconfig6 --file haruna/haruna.conf --group General --key ResizeWindowToVideo false
-        kwriteconfig6 --file haruna/haruna.conf --group General --key RememberWindowGeometry true
-    fi
 fi
 
 # Spicetify extensions. noHomeRedirect.js is the one enabled (Liked Songs at start, no Home redirect).
