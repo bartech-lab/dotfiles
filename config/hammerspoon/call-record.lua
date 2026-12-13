@@ -199,12 +199,16 @@ function M.start()
   startMicUsers()
   M.timers = {
     hs.timer.doEvery(1, tick),
-    hs.timer.doEvery(2, function() checkMeetTab(); pollStatus() end),
+    hs.timer.doEvery(2, function()
+      -- Reading tabs needs an Automation permission; ask only once auto-start is on.
+      if autoStart() then checkMeetTab() else meetTab = false end
+      pollStatus()
+    end),
   }
   pollStatus()
   refreshBar()
 end
 
-M.bar, M.state, M.rules = bar, state, rules
+M.bar, M.state, M.rules, M.startNow, M.stopNow = bar, state, rules, startRecording, stopRecording
 M.start()
 return M
