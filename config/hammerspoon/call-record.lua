@@ -46,14 +46,10 @@ local function autoStart() return hs.settings.get(AUTO_KEY) == true end
 ---------------------------------------------------------------- menu bar
 local bar = hs.menubar.new()
 
+-- No words and no colour: the menu bar shows up in shared screens. A filled dot means
+-- recording, a hollow one idle or transcribing; the menu says which.
 local function refreshBar()
-  if recording then
-    bar:setTitle(hs.styledtext.new("● REC", { color = { red = 0.9 } }))
-  elseif task then
-    bar:setTitle("◌ …")
-  else
-    bar:setTitle(autoStart() and "◌" or "◌ off")
-  end
+  bar:setTitle(recording and "•" or "◦")
 end
 
 local function startRecording(app)
