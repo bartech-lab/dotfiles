@@ -60,7 +60,7 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         now = int(time.time())
         self.record.parent.mkdir(parents=True, exist_ok=True)
         self.record.write_text(f"last_attempt={now - attempt_hours_ago * 3600}\n"
-                               f"last_success={now - success_hours_ago * 3600}\nmax_age_hours=50\n")
+                               f"last_success={now - int(success_hours_ago * 3600)}\nmax_age_hours=50\n")
 
     def window(self):
         return self.log_args.read_text().split("--last ")[1].split()[0]
@@ -120,7 +120,8 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         self.assertEqual(self.window(), "25h")
 
     def test_reads_back_to_the_last_success_so_skipped_days_are_checked(self):
-        self.write_record(attempt_hours_ago=72, success_hours_ago=72)
+        # 71.5 h, not 72: a whole hour flips to 74h when a second passes between the record and the check
+        self.write_record(attempt_hours_ago=72, success_hours_ago=71.5)
         self.run_check(lines=CLEAN_LINES)
         self.assertEqual(self.window(), "73h")
 

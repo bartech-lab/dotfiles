@@ -352,6 +352,12 @@ Options:
 - `--target allow` - turn the app's notifications off instead of the sound
 - `--only "App Name"` - change only this exact app name; repeat as needed. The installer runs `--target allow --only Tips`
 
+Behavior:
+- Opens the Notifications pane automatically and walks each app entry
+- Turns off notification sounds where macOS allows it
+- Skips apps that are locked, disabled, or managed by MDM instead of failing the whole run
+- Requires Accessibility access for your terminal app because it automates System Settings
+
 ### macos-disable-notification-center
 
 Turn off `Show in Notification Center` for every app, so no notification stays there. Banners still appear. This covers background services that System Settings does not list (Software Update, Wi-Fi, Bluetooth and others). It writes the setting directly (`scripts/bin/notification-center-off`) and restarts the notification service when something changed. Apps installed later need another run.
@@ -360,12 +366,6 @@ Turn off `Show in Notification Center` for every app, so no notification stays t
 macos-disable-notification-center
 macos-disable-notification-center --check   # exit 1 if any app still shows there
 ```
-
-Behavior:
-- Opens the Notifications pane automatically and walks each app entry
-- Turns off notification sounds where macOS allows it
-- Skips apps that are locked, disabled, or managed by MDM instead of failing the whole run
-- Requires Accessibility access for your terminal app because it automates System Settings
 
 ### cpwd
 
