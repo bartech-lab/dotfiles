@@ -109,3 +109,4 @@ lib32-gtk3
 ydotool
 ast-grep
 gitleaks
+unison

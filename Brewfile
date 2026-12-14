@@ -85,6 +85,7 @@ brew "dockutil"         # Sets the Dock from MACOS_DOCK_APPS (macos-dock)
 brew "utiluti"          # Default apps per file type (config/utiluti/types.plist)
 brew "poppler"          # pdfinfo, pdftotext for the job-offer CV checks
 brew "uv"               # Python tool runner; agents skills (job-offer, interview-prep) call it. Replaced pipx 2026-07
+brew "unison"           # Two-way file sync; ~/.agents/ops/bin/projects-data-sync needs the same version on both machines
 
 # ============================================================================
 # GUI Applications (Casks)
