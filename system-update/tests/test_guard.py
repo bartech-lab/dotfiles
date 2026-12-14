@@ -77,11 +77,13 @@ class GuardTest(unittest.TestCase):
         self.guard()
         self.assertEqual(self.alerts_text().count("Arch news|Update to php"), 1)
 
-    def test_unreachable_feed_updates_and_says_news_was_unchecked(self):
+    def test_unreachable_feed_updates_and_logs_without_an_alert(self):
         env = dict(self.env, SU_FEED_FILE=str(self.dir / "missing.xml"))
-        self.assertEqual(self.guard(env=env).returncode, 0)
+        result = self.guard(env=env)
+        self.assertEqual(result.returncode, 0)
         self.assertTrue(self.updated.exists())
-        self.assertIn("Arch news unchecked", self.alerts_text())
+        self.assertIn("Arch news unchecked", result.stderr)
+        self.assertNotIn("Arch news unchecked", self.alerts_text())
 
     def test_help_and_unknown_arguments_never_run_the_update(self):
         self.feed.write_text(feed(OLD))
