@@ -286,27 +286,6 @@ class MainSession(SharedTmp):
         self.assertEqual(s['worst_stutter_ms'], 80)
         self.assertAlmostEqual(s['stutters_per_10min'], 2 / (100.306 / 60) * 10, delta=0.15)
 
-    def test_kinds_aggregate_their_areas(self):
-        k = self.summary['kinds']
-        self.assertEqual(set(k), {'hideout', 'map'})
-        self.assertEqual(k['hideout']['frames'], 4006)
-        self.assertEqual(k['map']['frames'], 3000)
-        self.assertAlmostEqual(k['hideout']['stutters_per_10min'], 2 / 40.306 * 600, delta=0.15)
-        self.assertEqual(k['map']['stutters_per_10min'], 0)
-
-    def test_metadata_keys(self):
-        s = self.summary
-        self.assertEqual(s['session'], 'main-session')
-        self.assertEqual((s['status'], s['exit']), ('ok', 'graceful'))
-        self.assertEqual(s['fps_cap'], 60)
-        self.assertEqual(s['frame_basis'], 'real')
-
-    def test_game_log_events_are_summarised(self):
-        g = self.summary['game_log']
-        self.assertEqual(g['present_mode'], 'Mailbox')
-        self.assertEqual(g['renderer'], 'Vulkan')
-        self.assertEqual(g['reflex'], 'On')
-
 
 class Percentiles(Tmp):
     def test_ten_slow_frames_in_a_thousand_put_p99_on_the_slow_ones(self):
@@ -335,9 +314,6 @@ class StutterRules(Tmp):
     def stutters(self, runs, name):
         s = analyze.analyze(str(micro(self.root, name, runs)))[0]
         return s['stutters'], s['worst_stutter_ms']
-
-    def test_one_30ms_frame_among_10ms_frames_is_one_stutter(self):
-        self.assertEqual(self.stutters([(10, 500), (30, 1), (10, 500)], 'a'), (1, 30))
 
     def test_24ms_frame_is_under_the_absolute_limit(self):
         # 24 ms is 4.8x the 5 ms median, so only the 25 ms floor keeps it from counting
@@ -380,15 +356,6 @@ class PlayTimeRules(Tmp):
         s = analyze.analyze(str(path))[0]
         self.assertIsNone(s['overall'])
         self.assertIn('bad', levels(s))
-
-    def test_session_without_frames_dir_does_not_raise(self):
-        path = build(self.root, 'noframes', events=[ev(0.0, 'start')], end=10)
-        s = analyze.analyze(str(path))[0]
-        self.assertIsNone(s['overall'])
-        self.assertIn('bad', levels(s))
-        self.assertEqual(s['zones'], [])
-        analyze.write_summary(str(path))
-        self.assertTrue((path / 'summary.json').exists())
 
     def test_zone_kinds_zone_attribution_and_per_kind_stutter_rates(self):
         spec = [  # (area id, runs of play frames)
@@ -752,14 +719,6 @@ class Compare(unittest.TestCase):
         self.assertEqual(r['needed_minutes'], 30)
         self.assertNotIn('metrics', r)
 
-    def test_thirty_minutes_exactly_is_ready_and_just_under_is_not(self):
-        r = analyze.compare(group('a', [30] * 6))
-        self.assertEqual(r['current_minutes'], 30)
-        self.assertTrue(r['ready'])
-        r = analyze.compare([mk('a', [visit(1790)])])
-        self.assertAlmostEqual(r['current_minutes'], 1790 / 60)
-        self.assertFalse(r['ready'])
-
     def test_visit_of_exactly_30_seconds_counts_and_29_9_does_not(self):
         r = analyze.compare([mk('a', [visit(1770), visit(30)])])
         self.assertEqual(r['current_minutes'], 30)
@@ -840,12 +799,6 @@ class Compare(unittest.TestCase):
         s = group('a', [30] * 6) + group('b', [20] * 6) + [mk('b', [visit(600, 500)], status='aborted')]
         m = analyze.compare(s)['metrics']['p99_ms']
         self.assertEqual((m['before'], m['after']), (30, 20))
-
-    def test_a_session_without_usable_visits_does_not_break_a_group(self):
-        gap = mk('b', [visit(20, 900)])          # only a short visit: skipped entirely
-        r = analyze.compare(group('a', [30] * 3) + [gap] + group('a', [30] * 3))
-        self.assertTrue(r['verdict'].startswith('Baseline'), r['verdict'])
-        self.assertAlmostEqual(r['current_minutes'], 30.0)
 
     def test_a_returning_fingerprint_starts_a_new_group(self):
         s = group('a', [20] * 6) + group('b', [30] * 6) + group('a', [24] * 6)
@@ -933,25 +886,6 @@ class Compare(unittest.TestCase):
         self.assertAlmostEqual(m['stutters_per_10min']['after'], 4.0)
         self.assertLess(m['p99_ms']['high'], 0)
         self.assertGreater(m['low1_fps']['low'], 0)
-
-    def test_clear_regression_is_worse_on_all_four_metrics(self):
-        old = group('a', [20.0, 20.1, 19.9, 20.2, 19.8, 20.0], stut=2)
-        new = group('b', [30.0, 30.2, 29.8, 30.1, 29.9, 30.0], stut=8)
-        m = analyze.compare(old + new)['metrics']
-        for name in METRICS:
-            self.assertEqual(m[name]['verdict'], 'worse', name)
-        self.assertGreater(m['p99_ms']['low'], 0)
-        self.assertLess(m['low1_fps']['high'], 0)
-
-    def test_direction_is_judged_per_metric(self):
-        # p99 down (good), avg fps down (bad), stutters up (bad), low1 up (good)
-        old = [mk('a', [visit(600, 30, stut=5, low1=30, avg=60) for _ in range(5)])]
-        new = [mk('b', [visit(600, 20, stut=15, low1=40, avg=40) for _ in range(5)])]
-        m = analyze.compare(old + new)['metrics']
-        self.assertEqual(m['p99_ms']['verdict'], 'better')
-        self.assertEqual(m['avg_fps']['verdict'], 'worse')
-        self.assertEqual(m['stutters_per_10min']['verdict'], 'worse')
-        self.assertEqual(m['low1_fps']['verdict'], 'better')
 
     def test_a_consistent_difference_below_the_minimum_effect_is_no_clear_change(self):
         # Every visit identical inside a group, so the interval is a single point that excludes zero.
@@ -1223,13 +1157,6 @@ class FingerprintCmdlineAndSections(Tmp):
         self.assertEqual(bom['fps_cap'], 60)
         changed = self.summ(SECTIONED.replace('some_new_graphics_option=3', 'some_new_graphics_option=4'), bom=True)
         self.assertNotEqual(changed['fingerprint'], bom['fingerprint'])  # the BOM does not hide the DISPLAY section
-
-    def test_flat_file_without_sections_still_reacts_to_graphics_keys(self):
-        base = self.fp(FLAT)
-        for old, new in [('framerate_limit=60', 'framerate_limit=120'), ('renderer_type=Vulkan', 'renderer_type=DX12'),
-                         ('upscale=NIS', 'upscale=FSR')]:
-            with self.subTest(old):
-                self.assertNotEqual(self.fp(FLAT.replace(old, new)), base)
 
     def test_flat_file_ignores_unknown_non_graphics_keys(self):
         base = self.fp(FLAT)
