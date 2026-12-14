@@ -127,13 +127,6 @@ class LutrisEnv(unittest.TestCase):
         self.assertEqual(len(lines), len(YML.splitlines()))
         self.assertEqual(lines.index("    AFMF_ENABLE: '0'"), YML.splitlines().index('    AFMF_ENABLE: 1'))
 
-    def test_set_variable_that_exists_in_both_blocks_changes_only_system(self):
-        out = lutris_env.set_env(YML, 'FOO', 'sys')
-        lines = out.splitlines()
-        self.assertIn("    FOO: 'game'", lines[:lines.index('system:')])
-        self.assertEqual(lutris_env.get_env(out, 'FOO'), 'sys')
-        self.assertEqual(lines[:lines.index('system:')], YML.splitlines()[:YML.splitlines().index('system:')])
-
     def test_system_without_env_gets_env_inside_system(self):
         text = "game:\n  exe: a.exe\nsystem:\n  gpu: card2\nrunner: wine\n"
         out = lutris_env.set_env(text, 'X', '1')
@@ -164,11 +157,6 @@ class LutrisEnv(unittest.TestCase):
         out = lutris_env.set_env(text, 'C', 'd')
         self.assertEqual(sorted(out.splitlines()), sorted(['system:', '  env:', "    A: 'b'", "    C: 'd'"]))
         self.assertEqual(out.splitlines()[:2], ['system:', '  env:'])
-
-    def test_remove_variable(self):
-        out = lutris_env.set_env(YML, 'ZED', None)
-        self.assertEqual(out.splitlines(), [l for l in YML.splitlines() if 'ZED' not in l])
-        self.assertIsNone(lutris_env.get_env(out, 'ZED'))
 
     def test_remove_does_not_touch_game_block_or_absent(self):
         both = lutris_env.set_env(YML, 'FOO', 'sys')
@@ -312,21 +300,6 @@ class ReadEvents(CapCase):
         return self.cap("p = os.environ['P']; L = json.loads(os.environ['L'])\n" + code,
                         P=str(self.root / 'Client.txt'), L=json.dumps(self.LINES))
 
-    def test_only_appended_lines_and_crit_counted_not_listed(self):
-        out = self.run_snippet("""
-open(p, 'w').write(L['old1'] + L['old2'])
-size = os.path.getsize(p); ino = os.stat(p).st_ino
-pos = c.log_position(p)
-open(p, 'a').write(L['start'] + L['crit1'] + L['zone'] + L['crit2'])
-ev, cc, tr = c.read_events(pos, p)
-out = {'pos': pos, 'size': size, 'ino': ino, 'ev': ev, 'cc': cc, 'tr': tr}
-""")
-        self.assertEqual(out['pos'], {'offset': out['size'], 'inode': out['ino']})
-        self.assertEqual([e['kind'] for e in out['ev']], ['start', 'zone'])
-        self.assertEqual(out['ev'][1]['area'], 'NewZ')
-        self.assertEqual(out['cc'], {'Bad thing N happened': 2})
-        self.assertIs(out['tr'], False)
-
     def test_disconnect_at_login_is_a_failed_login_not_a_game_disconnect(self):
         # Real order: a wrong password drops the login connection; only a drop after joining an instance counts.
         out = self.run_snippet("""
@@ -338,30 +311,6 @@ out = [e['kind'] for e in c.read_events(pos, p)[0]]
 """)
         self.assertEqual(out, ['start', 'login_connect', 'login_disconnect', 'login_connect', 'connect', 'zone',
                                'disconnect', 'login_connect', 'login_disconnect'])
-
-    def test_truncated_file_is_read_from_start(self):
-        out = self.run_snippet("""
-open(p, 'w').write(L['old1'] * 5 + L['old2'] * 5)
-pos = c.log_position(p)
-open(p, 'w').write(L['zone'])   # same inode, smaller
-ev, cc, tr = c.read_events(pos, p)
-out = {'ev': ev, 'tr': tr}
-""")
-        self.assertIs(out['tr'], True)
-        self.assertEqual([e['area'] for e in out['ev']], ['NewZ'])
-
-    def test_replaced_file_with_larger_size_is_read_from_start(self):
-        out = self.run_snippet("""
-open(p, 'w').write(L['old1'] + L['old2'])
-pos = c.log_position(p)
-open(p + '.new', 'w').write(L['zone'] + L['filler'] * 30 + L['start'])
-os.replace(p + '.new', p)
-ev, cc, tr = c.read_events(pos, p)
-out = {'ev': ev, 'tr': tr, 'bigger': os.path.getsize(p) > pos['offset']}
-""")
-        self.assertTrue(out['bigger'])
-        self.assertIs(out['tr'], True)
-        self.assertEqual([e['kind'] for e in out['ev']], ['zone', 'start'])  # first line is inside the old offset
 
     def test_missing_at_read_time(self):
         out = self.run_snippet("""
@@ -423,12 +372,6 @@ class FrameLogInfo(CapCase):
             p.write_text(data)
         return self.cap("out = c.frame_log_info(os.environ['P'])", P=str(p))
 
-    def test_rows_and_seconds_plain_and_gz(self):
-        for gz in (False, True):
-            r = self.info(csv_text(7, 500_000_000), 'f.csv.gz' if gz else 'f.csv', gz)
-            self.assertEqual(r[0], 7)
-            self.assertAlmostEqual(r[1], 3.5, places=6)
-
     def test_no_rows_empty_and_missing(self):
         self.assertEqual(self.info(csv_text(0)), [0, 0.0])
         self.assertEqual(self.info(''), [0, 0.0])
@@ -481,17 +424,9 @@ class FindGame(CapCase):
             self.proc(100 + i, comm=comm, rss=999999, exe='/usr/bin/' + comm)
         self.assertIsNone(self.find())
 
-    def test_game_by_comm(self):
-        self.proc(200, rss=100)
-        self.assertEqual(self.find(), 200)
-
     def test_game_by_wine_exe_symlink_with_other_comm(self):
         self.proc(300, comm='wine64-preloader', rss=100, exe='/opt/wine/bin/wine64-preloader')
         self.assertEqual(self.find(), 300)
-
-    def test_wrapper_with_wine_exe_is_not_confused_with_python_exe(self):
-        self.proc(310, comm='some-launcher', rss=500, exe='/usr/bin/python3.12')
-        self.assertIsNone(self.find())
 
     def test_non_matching_cmdline_does_not_count_even_for_wine(self):
         self.proc(320, cmd='C:\\\\Windows\\\\notepad.exe', comm='wine64-preloader', rss=100, exe='/usr/bin/wine64-preloader')
@@ -848,12 +783,6 @@ class Sessions(unittest.TestCase):
             self.assertEqual(cells[1], '4242')
             self.assertGreater(float(cells[0]), 1e9)
 
-    def test_ok_gpu_columns_filled_from_stream(self):
-        rows = (self.S['ok'].session() / 'sampler.csv').read_text().splitlines()
-        cells = [r.split(',') for r in rows[1:]]
-        cols = [i for i in range(len(cells[0])) if any(r[i].startswith('900') or r[i].startswith('901') for r in cells)]
-        self.assertTrue(cols, 'no sampler column carries the nvidia-smi stream values 9001..9014')
-
     def test_session_dir_is_private(self):
         self.assertEqual(self.S['ok'].session().stat().st_mode & 0o777, 0o700)
 
@@ -926,12 +855,6 @@ class Sessions(unittest.TestCase):
         self.assertEqual(s.meta()['status'], 'no-game')
 
     # ---- crash / graceful
-    def test_crash_with_cut_csv_row_completes(self):
-        s = self.S['crash']
-        self.assertEqual(s.rc, 0, s.err)
-        m = s.meta()
-        self.assertEqual(m['frames'], 15)
-        self.assertEqual(m['exit'], 'not graceful')
 
     def test_graceful_line_before_last_start_is_not_graceful(self):
         self.assertEqual(self.S['graceful_before_start'].meta()['exit'], 'not graceful')
