@@ -57,11 +57,23 @@ local function startRecording(app)
     alarm("A previous call is still being processed; starting another recording anyway.")
   end
   local buffer = ""
+  local recDir = nil
   local run
   run = hs.task.new(MEET_RECORD, function(code)
     if task == run then task = nil end
     if code ~= 0 then alarm("meet-record ended with exit code " .. code) end
-    notify("Call processed", "Transcript and summary are in the recording folder.")
+    -- Report what is actually on disk, not that the run ended.
+    local function size(name)
+      local attr = recDir and hs.fs.attributes(recDir .. "/" .. name)
+      return attr and attr.size or 0
+    end
+    if size("transcript.md") == 0 then
+      alarm("No transcript; audio kept. Re-run: after-call " .. (recDir or "(folder unknown)"))
+    elseif size("summary.md") == 0 then
+      alarm("Transcript saved, but no summary. Re-run: after-call " .. recDir)
+    else
+      notify("Call saved", "Transcript and summary ready in " .. recDir:match("[^/]+$"))
+    end
     refreshBar()
   end, function(_, out, err)
     buffer = buffer .. (out or "") .. (err or "")
@@ -70,7 +82,10 @@ local function startRecording(app)
       local problem = clean:match("!!! (.-) !!!")
       if problem then alarm(problem) end
       local dir = clean:match("^Recording to (.+)$")
-      if dir then notify("Recording started", (app or "manual") .. " → " .. dir) end
+      if dir then
+        recDir = dir
+        notify("Recording started", (app or "manual") .. " → " .. dir:match("[^/]+$"))
+      end
     end
     buffer = buffer:match("[^\n]*$")
     return true
