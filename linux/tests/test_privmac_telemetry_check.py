@@ -104,11 +104,6 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         self.assertIn("job-status ok privmac-telemetry-check", calls)
         self.assertNotIn("fail", calls)
 
-    def test_clean_daily_run_is_ok(self):
-        r, calls = self.run_check(lines=CLEAN_LINES)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("job-status ok privmac-telemetry-check", calls)
-
     def test_reports_sent_is_failure(self):
         r, calls = self.run_check(lines="2026-12-01 14:20:01 SubmitDiagInfo optIn: IN\n2026-12-01 14:20:02 SubmitDiagInfo after 2 job(s)")
         self.assertEqual(r.returncode, 1)
