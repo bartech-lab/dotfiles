@@ -229,19 +229,19 @@ class SessionNotification(unittest.TestCase):
         self.assertEqual(n[-2], '--priority')
         return n
 
-    def test_clean_session_is_priority_3_with_numbers_and_nothing_unusual(self):
+    def test_clean_session_is_inbox_only_with_numbers_and_nothing_unusual(self):
         n = self.one_note('clean')
         self.assertEqual(n[1], 'PoE2 session')
-        self.assertEqual(n[-1], '3')
+        self.assertEqual(n[-1], '2')
         self.assertRegex(n[2], r'^\d+ fps average, \d+ fps 1% low, [\d.]+ stutters per 10 min')
         self.assertIn('Nothing unusual.', n[2])
 
-    def test_session_with_a_bad_finding_is_priority_4(self):
+    def test_session_with_a_bad_finding_is_inbox_only_too(self):
         n = self.one_note('bad')
         findings = json.loads((self.S['bad'].session() / 'summary.json').read_text())['findings']
         self.assertTrue(any(f['level'] == 'bad' for f in findings), findings)
         self.assertEqual(n[1], 'PoE2 session')
-        self.assertEqual(n[-1], '4')
+        self.assertEqual(n[-1], '2')
         self.assertRegex(n[2], r'^\d+ fps average, \d+ fps 1% low, [\d.]+ stutters per 10 min')
         self.assertNotIn('Nothing unusual.', n[2])
 

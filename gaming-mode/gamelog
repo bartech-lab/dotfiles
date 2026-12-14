@@ -102,9 +102,8 @@ def main(argv):
             if o:
                 first = summary['findings'][0]['text'] if summary['findings'] else 'Nothing unusual.'
                 then = f" Next to test: {suggestions[0]['id']}." if suggestions else ''
-                bad = any(f['level'] == 'bad' for f in summary['findings'])
                 capture.notify('PoE2 session', f"{o['avg_fps']:.0f} fps average, {o['low1_fps']:.0f} fps 1% low, "
-                               f"{summary['stutters_per_10min']} stutters per 10 min. {first}{then} Report: {path}", 4 if bad else 3)
+                               f"{summary['stutters_per_10min']} stutters per 10 min. {first}{then} Report: {path}", 2)
             else:
                 capture.notify('PoE2 session', f'Recorded, but the game never entered an area, so there are no play numbers. Report: {path}', 2)
         print(session)
