@@ -1,5 +1,6 @@
 #!/bin/bash
 # Notify when Playwright issue 43967, the latest Playwright release on npm, ZapZap issue 1038, ZapZap pull request 1047 or the state of Wine merge request 8451 changes.
+# ValveSoftware/wine issue 339 (state and labels only) catches a fix that lands through another change or ships in Proton.
 # Wine !8451 (grow mapped file on commit) fixes the PoE2 shader cache under Proton (ValveSoftware/wine 339); added 2026-12-15, the user waits for its merge.
 # Mozilla bug 2090055 and D340360 were dropped on 2026-11-20 after the fix landed. A new Playwright release means: check whether it is 1.66, then run the casebook Firefox tests. Runs from a systemd user timer.
 # Comments and reviews by OWN_LOGIN (the user's own account) are not counted, so the user's own posts do not trigger a notification.
@@ -12,6 +13,7 @@ release_url=${RELEASE_API:-https://registry.npmjs.org/playwright/latest}
 issue_url=${ISSUE_API:-https://api.github.com/repos/microsoft/playwright/issues/$issue}
 zapzap_url=${ZAPZAP_API:-https://api.github.com/repos/rafatosta/zapzap/issues/1038}
 pr_url=${ZAPZAP_PR_API:-https://api.github.com/repos/rafatosta/zapzap/pulls/1047}
+wine_issue_url=${WINE_ISSUE_API:-https://api.github.com/repos/ValveSoftware/wine/issues/339}
 wine_url=${WINE_MR_API:-https://gitlab.winehq.org/api/v4/projects/wine%2Fwine/merge_requests/8451}
 own=${OWN_LOGIN:-bartech-lab}
 mkdir -p "$state"
@@ -28,6 +30,7 @@ issue_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$iss
 zapzap_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$zapzap_url") || fail "GitHub request failed (ZapZap)"
 pr_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$pr_url") || fail "GitHub request failed (ZapZap PR)"
 wine_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$wine_url") || fail "WineHQ GitLab request failed"
+wine_issue_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$wine_issue_url") || fail "GitHub request failed (wine issue)"
 reviews_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$pr_url/reviews") || fail "GitHub request failed (ZapZap PR reviews)"
 field() { python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$1" "$2"; }
 list() { curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$1?per_page=100"; }
@@ -51,7 +54,9 @@ print("zapzap: {} comments={} labels={} assignees={}".format(z["state"], others(
 print("zapzap-pr: {} merged={} comments={} review_comments={} reviews={} labels={}".format(p["state"], p["merged"], others(sys.argv[10]), others(sys.argv[11]), ",".join(x["state"] for x in v if x["user"]["login"] != own), ",".join(sorted(x["name"] for x in p["labels"]))))
 w = json.loads(sys.argv[12])
 print("wine-mr-8451: {} draft={}".format(w["state"], w["draft"]))
-' "$release_json" "$issue_json" "" "$zapzap_json" "$pr_json" "$reviews_json" "$own" "$issue_comments" "$zapzap_comments" "$pr_comments" "$pr_review_comments" "$wine_json") || fail "unexpected response shape"
+wi = json.loads(sys.argv[13])
+print("wine-issue-339: {} labels={}".format(wi["state"], ",".join(sorted(x["name"] for x in wi["labels"]))))
+' "$release_json" "$issue_json" "" "$zapzap_json" "$pr_json" "$reviews_json" "$own" "$issue_comments" "$zapzap_comments" "$pr_comments" "$pr_review_comments" "$wine_json" "$wine_issue_json") || fail "unexpected response shape"
 
 old=$(cat "$state/snapshot" 2>/dev/null || true)
 if [[ -n $old && $now != "$old" ]]; then
