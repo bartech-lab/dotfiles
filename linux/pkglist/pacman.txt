@@ -4,6 +4,7 @@ github-cli
 curl
 wget
 openssh
+tailscale
 
 # Build tools
 base-devel

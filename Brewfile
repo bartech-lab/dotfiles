@@ -122,6 +122,7 @@ cask "spotify"                  # Music player
 cask "standard-notes"           # Encrypted notes
 cask "webcatalog"               # Web apps as desktop apps
 cask "whatsapp"                 # Messenger
+cask "tailscale-app"            # Mesh VPN: the SSH route between the machines (privmac has the standalone app; brew adopts or skips it)
 cask "telegram-desktop"         # Messenger (official Telegram Desktop, the same client as archpc)
 
 # ============================================================================
