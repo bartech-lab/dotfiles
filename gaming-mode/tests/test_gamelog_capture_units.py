@@ -330,5 +330,30 @@ class GamelogCli(unittest.TestCase):
         self.assertIn('NEXT fps-cap: Lower the cap', text)
 
 
+class SamplerGpuColumns(unittest.TestCase):
+    """GPU stream values land in their named session CSV columns (PoE2 tuning reports read them)."""
+
+    def test_each_gpu_value_lands_in_its_column(self):
+        import io
+        s = capture.Sampler.__new__(capture.Sampler)
+        s.pid, s.n, s.prev, s.out = os.getpid(), 0, {}, io.StringIO()
+        s.slow = {'proc_vram': '', 'rtt': ('', '', ''), 'cache': ''}
+        s.cpu = lambda now: ('', '')
+        s.threads = lambda now: ('', '')
+        s.psi = lambda kind, now: ''
+        s.temp = lambda chip: ''
+        s.slow_sources = lambda: None
+        s.gpu = capture.GpuStream.__new__(capture.GpuStream)
+        s.gpu.seen, s.gpu.proc, s.gpu.restarts = 0.0, None, 0
+        s.gpu.latest = ['37', '12', '8000', '16000', '61', '210.5', '2100', '9000', 'P2', '45',
+                        'Active', 'Not Active', '[N/A]', 'Active']
+        s.tick()
+        row = s.out.getvalue().rstrip('\n').split(',')
+        self.assertEqual(len(row), len(capture.COLUMNS))
+        got = {c: row[capture.COLUMNS.index(c)] for c in capture.GPU_COLUMNS}
+        self.assertEqual(got, dict(zip(capture.GPU_COLUMNS, ['37', '12', '8000', '16000', '61', '210.5', '2100', '9000',
+                                                             'P2', '45', '1', '0', '', '1'])))
+
+
 if __name__ == '__main__':
     unittest.main()
