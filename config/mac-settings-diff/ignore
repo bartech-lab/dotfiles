@@ -5,3 +5,15 @@ ContextStoreAgent
 com.apple.knowledge-agent
 com.apple.xpc.activity2
 com.apple.icloud.searchpartyuseragent  *Date
+# 2026-12-15 /spare: noise in a 704-line since-last (positions, boot and sync markers, input contexts)
+*  NSStatusItem?Preferred?Position*
+*  CKStartupTime
+*  *LastUpdate*
+*  *LastBootUUID
+UITextInputContextIdentifiers
+LighthouseBitacoraFramework
+TokenBucketRateLimiter
+com.apple.AppleMediaServices
+com.apple.Accessibility.Assets
+com.apple.CallHistorySyncHelper
+com.apple.CloudSubscriptionFeatures.diagnostic
