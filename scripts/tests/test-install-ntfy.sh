@@ -27,7 +27,7 @@ run() { NTFY_VERSION=9.9.9 NTFY_BASE_URL="file://$ROOT/release" NTFY_DEST_DIR="$
 
 make_release 9.9.9 "# first"
 run >/dev/null || fail "a valid release did not install"
-"$ROOT/bin/ntfy" --version | grep -q "ntfy version 9.9.9" || fail "installed binary is not the release binary"
+grep -q "ntfy version 9.9.9" <<<"$("$ROOT/bin/ntfy" --version)" || fail "installed binary is not the release binary"
 
 out=$(run) || fail "rerun failed"
 [[ "$out" == *"already installed"* ]] || fail "same version was downloaded again"
@@ -44,7 +44,7 @@ out=$(run --dry-run)
 
 mkdir -p "$ROOT/bin" && printf '#!/bin/sh\nexit 1\n' > "$ROOT/bin/ntfy" && chmod +x "$ROOT/bin/ntfy"
 run >/dev/null 2>&1 || fail "an installed binary whose --version fails stopped the reinstall"
-"$ROOT/bin/ntfy" --version | grep -q "ntfy version 9.9.9" || fail "a broken installed binary was not replaced"
+grep -q "ntfy version 9.9.9" <<<"$("$ROOT/bin/ntfy" --version)" || fail "a broken installed binary was not replaced"
 
 run --bogus >/dev/null 2>&1 && fail "an unknown option was accepted"
 rm -f "$ROOT/bin/ntfy"

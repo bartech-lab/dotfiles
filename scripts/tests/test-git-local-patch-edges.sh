@@ -50,7 +50,7 @@ out=$(tool add blob.bin 2>&1) || status=$?
 [[ $status -ne 0 ]] || fail "2: add accepted binary file"
 grep -q 'does not round-trip' <<<"$out" || fail "2: message missing: $out"
 [[ ! -e "$R/.git/info/local-patches/blob.bin.patch" ]] || fail "2: patch left behind"
-! attrs | grep -q 'blob.bin' || fail "2: attributes mention binary file"
+! grep -q 'blob.bin' <<<"$(attrs)" || fail "2: attributes mention binary file"
 
 new_repo
 edit_two
@@ -61,25 +61,25 @@ tool add doc.md >/dev/null
 new_repo
 edit_two
 git -C "$R" update-index --skip-worktree doc.md
-git -C "$R" ls-files -v doc.md | grep -q '^S ' || fail "4: precondition skip-worktree not set"
+grep -q '^S ' <<<"$(git -C "$R" ls-files -v doc.md)" || fail "4: precondition skip-worktree not set"
 tool add doc.md >/dev/null
-git -C "$R" ls-files -v doc.md | grep -q '^[Sh] ' && fail "4: still skip-worktree after add"
-git -C "$R" ls-files -v doc.md | grep -q '^H ' || fail "4: unexpected flag after add"
+grep -q '^[Sh] ' <<<"$(git -C "$R" ls-files -v doc.md)" && fail "4: still skip-worktree after add"
+grep -q '^H ' <<<"$(git -C "$R" ls-files -v doc.md)" || fail "4: unexpected flag after add"
 
 new_repo
 edit_two
 tool add doc.md >/dev/null
 [[ -f "$R/.git/info/local-patches/doc.md.patch" ]] || fail "5: precondition patch missing"
-tool remove doc.md | grep -q 'released: doc.md' || fail "5: release message missing"
+grep -q 'released: doc.md' <<<"$(tool remove doc.md)" || fail "5: release message missing"
 [[ ! -e "$R/.git/info/local-patches/doc.md.patch" ]] || fail "5: patch not deleted"
-! attrs | grep -q 'doc.md' || fail "5: attributes line not removed"
+! grep -q 'doc.md' <<<"$(attrs)" || fail "5: attributes line not removed"
 grep -qx 'two (local)' "$R/doc.md" || fail "5: edit lost"
-git -C "$R" status --porcelain | grep -q '^ M doc.md' || fail "5: file not shown as modified"
+grep -q '^ M doc.md' <<<"$(git -C "$R" status --porcelain)" || fail "5: file not shown as modified"
 
 new_repo
 edit_two
 tool add doc.md >/dev/null
-tool list | grep -q $'^doc.md\tapplied$' || fail "6: list did not report applied"
+grep -q $'^doc.md\tapplied$' <<<"$(tool list)" || fail "6: list did not report applied"
 printf 'extra\n' >> "$R/doc.md"
 listed=$(tool list)
 grep -q $'^doc.md\tapplied, plus unrecorded edits' <<<"$listed" || fail "6: unrecorded edits not reported: $listed"
@@ -109,7 +109,7 @@ new_repo
 printf 'x\ny\nz\n' > "$R/run.sh"
 tool add run.sh >/dev/null || fail "8: add refused executable file"
 [[ -f "$R/.git/info/local-patches/run.sh.patch" ]] || fail "8: patch missing"
-git -C "$R" ls-files -s run.sh | grep -q '^100755 ' || fail "8: mode changed in index"
+grep -q '^100755 ' <<<"$(git -C "$R" ls-files -s run.sh)" || fail "8: mode changed in index"
 [[ -z "$(git -C "$R" status --porcelain)" ]] || fail "8: status not clean after add"
 
 new_repo

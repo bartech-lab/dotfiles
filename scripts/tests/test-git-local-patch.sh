@@ -48,14 +48,14 @@ git -C "$LOCAL" pull -q --ff-only || fail "ff pull 2 failed"
 grep -qx 'two (upstream)' "$LOCAL/doc.md" || fail "conflicting upstream change missing"
 [[ -z "$(git -C "$LOCAL" status --porcelain)" ]] || fail "status not clean after pull 2"
 grep -q 'doc.md: local patch no longer applies' "$LOCAL/.git/info/local-patches.log" || fail "failure not logged"
-(cd "$LOCAL" && "$TOOL" list) | grep -q 'NOT APPLIED' || fail "list did not report stale patch"
+grep -q 'NOT APPLIED' <<<"$(cd "$LOCAL" && "$TOOL" list)" || fail "list did not report stale patch"
 
 # Re-record, then remove: edits stay and become visible.
 sed -i.orig 's/^two (upstream)$/two (local again)/' "$LOCAL/doc.md" && rm "$LOCAL/doc.md.orig"
 (cd "$LOCAL" && "$TOOL" add doc.md) >/dev/null
-(cd "$LOCAL" && "$TOOL" list) | grep -q $'doc.md\tapplied' || fail "list did not report applied"
+grep -q $'doc.md\tapplied' <<<"$(cd "$LOCAL" && "$TOOL" list)" || fail "list did not report applied"
 (cd "$LOCAL" && "$TOOL" remove doc.md) >/dev/null
-git -C "$LOCAL" status --porcelain | grep -q '^ M doc.md' || fail "edit not visible after remove"
+grep -q '^ M doc.md' <<<"$(git -C "$LOCAL" status --porcelain)" || fail "edit not visible after remove"
 
 # Refusals.
 (cd "$LOCAL" && "$TOOL" add missing.md) 2>/dev/null && fail "accepted untracked file"
@@ -75,7 +75,7 @@ rm -rf "$LOCAL/skills/demo"
 ln -s "$TEST_ROOT/elsewhere" "$LOCAL/skills/demo"
 git -C "$LOCAL" update-index --skip-worktree -- skills/demo/SKILL.md
 (cd "$LOCAL" && "$TOOL" add skills/demo/SKILL.md) 2>/dev/null && fail "accepted path behind a symlink"
-git -C "$LOCAL" ls-files -v -- skills/demo/SKILL.md | grep -q '^S ' || fail "skip-worktree cleared on refusal"
+grep -q '^S ' <<<"$(git -C "$LOCAL" ls-files -v -- skills/demo/SKILL.md)" || fail "skip-worktree cleared on refusal"
 [[ ! -e "$LOCAL/.git/info/local-patches/skills/demo/SKILL.md.patch" ]] || fail "patch left behind on refusal"
 
 echo "ok"
