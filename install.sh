@@ -1014,7 +1014,7 @@ if [[ "$DOTFILES_OS" == linux ]]; then
     config_symlinks "$DOTFILES_DIR/linux/bin/drkonqi-launcher-filter" "$HOME/.local/bin/drkonqi-launcher-filter" "DrKonqi Playwright filter"
 
     # Spectacle draws on the CPU, so a full NVIDIA card (ComfyUI) cannot crash screenshots; recordings need its EGL on KWin's GPU
-    rm -f "$HOME/.config/systemd/user/app-org.kde.spectacle.service.d/amd-gpu.conf"
+    [[ "$DRY_RUN" == true ]] || rm -f "$HOME/.config/systemd/user/app-org.kde.spectacle.service.d/amd-gpu.conf"
     config_symlinks "$DOTFILES_DIR/linux/systemd/app-org.kde.spectacle.service.d/software-render.conf" "$HOME/.config/systemd/user/app-org.kde.spectacle.service.d/software-render.conf" "Spectacle CPU drawing"
 
     # WezTerm (every agent session and its tests): throttle at 55% of RAM, kill inside WezTerm only at 70%, keep other tabs alive
