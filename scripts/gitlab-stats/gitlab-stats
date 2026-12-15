@@ -86,7 +86,7 @@ UNTIL="${UNTIL:-$(get_today)}"
 # Validate date format (YYYY-MM-DD)
 validate_date() {
   local label="$1" val="$2"
-  if ! echo "$val" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
+  if ! grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' <<<"$val"; then
     echo "Error: $label must be YYYY-MM-DD format, got '$val'" >&2
     exit 1
   fi
@@ -164,7 +164,7 @@ case "$FORMAT" in
 esac
 
 # Validate buckets (numeric, strictly increasing, comma-separated)
-if ! echo "$BUCKETS" | grep -qE '^[0-9]+(,[0-9]+)+$'; then
+if ! grep -qE '^[0-9]+(,[0-9]+)+$' <<<"$BUCKETS"; then
   echo "Error: --buckets must be comma-separated numbers, e.g. 0,50,200,500,999999" >&2
   exit 1
 fi
