@@ -29,8 +29,10 @@ fi
 code=$?
 (( code == 64 )) && exit 64  # usage error from a manual run
 # A non-zero exit means macOS changed the private functions. Stay down (exit 0,
-# KeepAlive only restarts on failure) and let the heartbeat alert.
-if (( code != 0 )); then
+# KeepAlive only restarts on failure) and let the heartbeat alert. Only the
+# LaunchAgent run (no arguments) reports: a manual --status piped into head
+# dies of SIGPIPE (141) while the watcher keeps running.
+if (( code != 0 && $# == 0 )); then
     report_fail "agent exited with code $code; see ~/Library/Logs/mic-camera-defaults.log"
 fi
 exit 0
