@@ -379,8 +379,8 @@ elif [[ "$DOTFILES_OS" == linux ]]; then
         done < "$DOTFILES_DIR/linux/pkglist/pacman.txt"
         sudo pacman -S --needed --noconfirm "${pkgs[@]}"
         echo "✓ Pacman packages installed"
-        # pnpm and yarn shims that follow each project's packageManager pin.
-        sudo corepack enable
+        # yarn shim that follows each project's packageManager pin; pnpm comes from pacman (a corepack pnpm shim blocks its install).
+        sudo corepack enable yarn
     fi
 
     # --- Install AUR packages ---
