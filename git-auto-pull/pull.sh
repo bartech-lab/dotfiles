@@ -81,7 +81,7 @@ notify_divergence() {
     ahead=$(git rev-list --count "$remote_sha..$local_sha")
     behind=$(git rev-list --count "$local_sha..$remote_sha")
     if "$ops_bin" notify "git-auto-pull: ${repo_path##*/} diverged" \
-        "$branch_name: $ahead local, $behind remote commit(s). Rebase by hand: git -C $repo_path pull --rebase" >/dev/null 2>&1; then
+        "$branch_name: $ahead local, $behind remote commit(s). Rebase by hand: git -C $repo_path pull --rebase" --priority 4 >/dev/null 2>&1; then
         mkdir -p "$seen_dir"
         tmp=$(mktemp "$seen_dir/.seen.XXXXXX") || return 0
         printf '%s\n' "$key" > "$tmp"

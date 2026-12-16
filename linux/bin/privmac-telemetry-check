@@ -5,7 +5,7 @@
 # Reads the system log, not DiagnosticMessagesHistory.plist: that file is root-only, and its
 # LastFullSubmissionCalled date moves every day even with sharing off.
 set -u
-notify() { "${OPS:-$HOME/.local/bin/ops}" notify "$1" "$2"; }
+notify() { "${OPS:-$HOME/.local/bin/ops}" notify "$1" "$2" --priority 4; }
 fail() {
   notify "privmac telemetry check failed" "$1"
   "$HOME/.local/bin/job-status" fail privmac-telemetry-check "$1" --max-age 50

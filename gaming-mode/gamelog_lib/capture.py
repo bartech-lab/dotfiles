@@ -56,7 +56,7 @@ def run(cmd, timeout=5):
         return ''
 
 
-def notify(title, message, priority=3):
+def notify(title, message, priority=2):
     """Best effort: a missing or hanging notifier must never cost a session its data or hold the recorder."""
     try:
         subprocess.run([*NOTIFY, 'notify', title, message, '--priority', str(priority)], check=False, timeout=30)
