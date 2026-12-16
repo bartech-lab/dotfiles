@@ -1073,6 +1073,17 @@ if [[ "$DOTFILES_OS" == linux ]]; then
     config_symlinks "$DOTFILES_DIR/linux/autostart/discord.desktop" "$HOME/.config/autostart/discord.desktop" "Discord autostart"
 
     config_symlinks "$DOTFILES_DIR/linux/desktop-overrides/org.wezfurlong.wezterm.desktop" "$HOME/.local/share/applications/org.wezfurlong.wezterm.desktop" "WezTerm reconnect launcher"
+
+    # Link router (Finicky equivalent) as the default browser; the rules file is private because it names work domains
+    URL_ROUTER="$HOME/.agents/repos/dotfiles/url-router"
+    if [[ -f "$URL_ROUTER" ]]; then
+        config_symlinks "$URL_ROUTER" "$HOME/.local/bin/url-router" "URL router"
+        config_symlinks "$DOTFILES_DIR/linux/desktop-overrides/url-router.desktop" "$HOME/.local/share/applications/url-router.desktop" "URL router desktop entry"
+        if [[ "$DRY_RUN" != true ]]; then
+            update-desktop-database "$HOME/.local/share/applications"
+            xdg-settings set default-web-browser url-router.desktop
+        fi
+    fi
 fi
 
 # p10k prompt theme

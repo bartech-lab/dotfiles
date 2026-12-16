@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=URL Router
+Comment=Opens links in the browser the private routing rules pick
+Exec=/home/bartech/.local/bin/url-router %u
+Icon=web-browser
+NoDisplay=true
+StartupNotify=false
+Terminal=false
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
