@@ -332,6 +332,35 @@ class Convert(PhotoShrinkCase):
         self.assertEqual(snapshot(self.dir), before)
         self.assertEqual(self.trashed(), [])
 
+    def assert_bad_reencode_keeps_original(self, wrapper_body):
+        """Run with a `magick` wrapper first on PATH that damages the re-encode or its check."""
+        bindir = Path(self.tmp.name) / "bin"
+        bindir.mkdir()
+        wrapper = bindir / "magick"
+        wrapper.write_text(f"#!/bin/sh\nREAL={shutil.which('magick')}\n{wrapper_body}\nexec \"$REAL\" \"$@\"\n")
+        wrapper.chmod(0o755)
+        self.put("IMG_7.png", self.png())
+        before = snapshot(self.dir)
+        env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "PHOTO_SHRINK_TRASH_DIR": str(self.trash)}
+        result = subprocess.run([str(SCRIPT), "--apply", str(self.dir)], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("SKIP IMG_7.png: verify failed", result.stdout)
+        self.assertEqual(snapshot(self.dir), before)
+        self.assertEqual(self.trashed(), [])
+
+    # reencode() calls `magick SRC[0] -quality 90 -sampling-factor 1x1 OUT`; the damage goes before OUT.
+    DAMAGE = '[ "$4" = -sampling-factor ] && exec "$REAL" "$1" "$2" "$3" "$4" "$5" {extra} "$6"'
+
+    def test_reencode_with_other_pixel_size_keeps_the_original_even_when_ssim_passes(self):
+        perfect_compare = '[ "$1" = compare ] && { echo "0 (0)" >&2; exit 0; }'
+        self.assert_bad_reencode_keeps_original(perfect_compare + "\n" + self.DAMAGE.format(extra="-resize 50%"))
+
+    def test_reencode_that_fails_ssim_keeps_the_original(self):
+        self.assert_bad_reencode_keeps_original(self.DAMAGE.format(extra="-blur 0x8"))
+
+    def test_unreadable_compare_output_keeps_the_original(self):
+        self.assert_bad_reencode_keeps_original('[ "$1" = compare ] && { echo "garbage" >&2; exit 1; }')
+
 
 class Misc(PhotoShrinkCase):
     def test_unrelated_files_are_ignored_silently(self):
