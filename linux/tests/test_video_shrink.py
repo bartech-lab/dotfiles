@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import platform
+import shlex
 import shutil
 import struct
 import subprocess
@@ -555,6 +556,64 @@ class DoneRecordTests(Fixtures):
 # ---------- 8: fix_meta.py ----------
 
 @unittest.skipUnless(LINUX and HAVE_FFMPEG, "video-shrink tests need Linux with ffmpeg/ffprobe")
+class FailedCheckTests(Fixtures):
+    """Each check that gates the trash fires on a copy broken in its way, and the original stays.
+
+    A stub `touch` on PATH breaks the finished copy when video-shrink calls `touch -r src out`,
+    the last step before the checks: it remuxes the copy with the row's ffmpeg arguments,
+    or, for the file date row, does not touch it at all.
+    """
+
+    ROWS = (  # fixture, ffmpeg arguments applied to the copy (None: skip the touch), expected FAIL line
+        ("plain", ["-map", "0", "-c", "copy", "-an"], "FAIL audio streams: 0, source has 1"),
+        ("plain", ["-map", "0", "-c:v", "copy", "-c:a", "aac", "-b:a", "32k"], "FAIL audio not identical"),
+        ("plain", ["-map", "0", "-c", "copy", "-bsf:v", "setts=ts=TS*2"], "FAIL frame timestamps differ from source"),
+        ("plain", ["-map", "0", "-c", "copy", "-t", "1"], "FAIL duration differs"),
+        ("plain", ["-itsoffset", "0.5", "-i", "{o}", "-map", "0:v", "-map", "1:a", "-c", "copy"],
+         "FAIL video or audio start/length shifted (sync)"),
+        ("plain", ["-map", "0", "-c:a", "copy", "-vf", "scale=160:120", "-c:v", "libx265", "-tag:v", "hvc1",
+                   "-x265-params", "log-level=error"], "FAIL size 160x120, expected 320x240"),
+        ("plain", ["-map", "0", "-c", "copy", "-color_primaries", "bt2020", "-color_trc", "arib-std-b67",
+                   "-colorspace", "bt2020nc"],
+         "FAIL colour tags differ"),
+        ("plain", ["-map", "0", "-c", "copy", "-metadata", "creation_time=2001-02-03T04:05:06Z"],
+         "FAIL metadata creation_time differs"),
+        ("iphone", ["-map", "0", "-c", "copy", "-map_metadata", "0", "-movflags", "use_metadata_tags"],
+         "FAIL Apple metadata boxes not copied"),
+        ("plain", None, "FAIL file date differs"),
+    )
+
+    def break_copy_with(self, ffmpeg_args):
+        stubs = self.tmp / "stubs"
+        stubs.mkdir()
+        if ffmpeg_args is None:
+            hook = "exit 0"
+        else:
+            args = " ".join('"$o"' if a == "{o}" else shlex.quote(a) for a in ffmpeg_args)
+            hook = f'ffmpeg -nostdin -v error -y -i "$o" {args} "$o.broken.mp4" && mv "$o.broken.mp4" "$o"'
+        stub = stubs / "touch"
+        stub.write_text(f'#!/bin/sh\nif [ "$1" = -r ]; then o=$3; {hook}; fi\nexec {shutil.which("touch")} "$@"\n')
+        stub.chmod(0o755)
+        return f"{stubs}:{os.environ['PATH']}"
+
+    def test_each_check_keeps_the_original_and_names_its_failure(self):
+        for i, (fixture, ffmpeg_args, fail) in enumerate(self.ROWS):
+            with self.subTest(fail):
+                self.setUp()
+                (src,) = self.stage(**{fixture: f"c{i}.mov"})
+                before = sha(src)
+                env = dict(os.environ, PATH=self.break_copy_with(ffmpeg_args), VS_MAC="none",
+                           VS_TRASH_DIR=str(self.trash), XDG_CACHE_HOME=str(self.cache))
+                res = subprocess.run([str(SCRIPT), "--apply", str(src)], capture_output=True, text=True,
+                                     env=env, timeout=300)
+                self.assertRegex(res.stdout, rf"(?m)^KEPT c{i}\.mov ")
+                self.assertIn("    " + fail + "\n", res.stdout)
+                self.assertEqual(sha(src), before)
+                self.assertEqual(list(self.trash.iterdir()), [])
+                self.assertFalse((self.work / f"c{i}.mp4").exists())
+                self.assertNotEqual(res.returncode, 0)
+
+
 class MacCheckDateTests(Base):
     """The creation date tag is pasted into an ssh command; a stub ssh/scp on PATH records what it gets."""
 
