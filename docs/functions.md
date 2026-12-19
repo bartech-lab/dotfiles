@@ -628,6 +628,7 @@ Applies performance-focused defaults: disables animations, enables fast key repe
 |---------|-------------|
 | `apps [args]` | Print the job applications tracker from `~/logbook` (runs `~/logbook/_tools/apps.py`) |
 | `chatgpt-import <export.zip>` | Import an official ChatGPT export into the logbook archive (runs `~/logbook/_tools/chatgpt-import.sh`) |
+| `gemini-import [takeout.zip]` | Import Gemini chats from the monthly Google Takeout zip into the logbook archive (runs `~/logbook/_tools/gemini-import.sh`) |
 
 ## Linux scripts (linux/bin, linked into ~/.local/bin)
 

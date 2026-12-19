@@ -996,8 +996,8 @@ for browser in brave chrome; do
     fi
 done
 
-# Logbook helpers (both machines): `apps` prints the applications tracker, `chatgpt-import` imports a ChatGPT export
-for script in apps chatgpt-import; do
+# Logbook helpers (both machines): `apps` prints the applications tracker, `chatgpt-import` and `gemini-import` import ChatGPT and Gemini exports
+for script in apps chatgpt-import gemini-import; do
     config_symlinks "$DOTFILES_DIR/scripts/bin/$script" "$HOME/.local/bin/$script" "$script"
 done
 
