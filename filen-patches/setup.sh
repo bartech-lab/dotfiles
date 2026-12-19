@@ -3,9 +3,10 @@
 # filen-patches Setup Script
 # Keeps the local Filen app.asar patches applied across Filen updates.
 # macOS: LaunchAgent that reruns filen-fix-sync-retry when app.asar changes
-# and at login. Linux: pacman hook that reruns filen-fix-window and
-# filen-fix-sync-retry after every filen-desktop-bin install or upgrade
-# (needs sudo). Safe to re-run. Opt-in: not called from install.sh.
+# and at login (also called from install.sh when Filen.app is installed).
+# Linux: pacman hook that reruns filen-fix-window and filen-fix-sync-retry
+# after every filen-desktop-bin install or upgrade (needs sudo, opt-in).
+# Safe to re-run.
 
 set -euo pipefail
 
@@ -35,6 +36,10 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
         echo "Warning: LaunchAgent not visible in launchctl print" >&2
         exit 1
     fi
+    labels="$HOME/.config/launchd-heartbeat/monitored-labels.conf"
+    if [[ -f "$labels" ]] && ! grep -qx "$LABEL" "$labels"; then
+        echo "$LABEL" >> "$labels"
+    fi
     echo "Logs: ~/Library/Logs/filen-fix-sync-retry.log"
 else
     echo "Setting up filen-patches (pacman hook, requires sudo)..."
@@ -46,4 +51,5 @@ else
     echo "Installed $hook"
 fi
 
+"$DOTFILES_DIR/scripts/bin/filen-fix-sync-retry"
 "$DOTFILES_DIR/scripts/bin/filen-fix-sync-retry" --check

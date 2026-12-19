@@ -268,6 +268,9 @@ if [[ "$DRY_RUN" == false ]]; then
     chmod +x ~/.config/launchd-heartbeat/launchd-heartbeat
     mkdir -p ~/.local/bin
     install -m 755 "$DOTFILES_DIR/launchd-heartbeat/job-status.sh" ~/.local/bin/job-status
+    if [[ "$(hostname -s)" == privmac ]]; then
+        ln -sfn "$DOTFILES_DIR/launchd-heartbeat/probes.privmac.conf" ~/.config/launchd-heartbeat/probes.conf
+    fi
 
     if [[ ! -f ~/.config/git-auto-pull/repos.conf ]]; then
         cat > ~/.config/git-auto-pull/repos.conf << 'GITCONF'
@@ -332,6 +335,15 @@ if [[ "$DOTFILES_OS" == macos ]]; then
         echo "  → Would run safari-webdriver/setup.sh (LaunchAgent com.bartech.safari-webdriver)"
     else
         bash "$DOTFILES_DIR/safari-webdriver/setup.sh"
+    fi
+fi
+
+# Reapply Filen auto-retry patch after Filen.app updates (macOS only when Filen is installed)
+if [[ "$DOTFILES_OS" == macos && -f /Applications/Filen.app/Contents/Resources/app.asar ]]; then
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  → Would run filen-patches/setup.sh (LaunchAgent com.bartech.filen-fix-sync-retry)"
+    else
+        bash "$DOTFILES_DIR/filen-patches/setup.sh"
     fi
 fi
 
