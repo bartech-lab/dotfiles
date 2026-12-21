@@ -16,7 +16,6 @@ FAIL_STOP="$T/fail-stop"
 FAIL_START="$T/fail-start"
 NOSUDO="$T/nosudo"
 NOTIFY_LOG="$T/notify.log"
-SETSID_LOG="$T/setsid.log"
 STATE_DIR="$T/state"
 PAUSE_FILE="$T/pause"
 APPS_FILE="$T/apps"
@@ -33,7 +32,7 @@ assert_file_lacks() { if [[ -f "$1" ]] && grep -E -- "$2" "$1" >/dev/null; then 
 assert_nonzero() { [[ "$1" != 0 ]] || fail "$2 (exit code was 0)"; }
 
 mkdir -p "$MOCK_BIN"
-export EVENTS ACTIVE FAIL_STOP FAIL_START NOSUDO NOTIFY_LOG SETSID_LOG MOCK_BIN HEARTBEAT_PAUSE_FILE="$PAUSE_FILE"
+export EVENTS ACTIVE FAIL_STOP FAIL_START NOSUDO NOTIFY_LOG MOCK_BIN HEARTBEAT_PAUSE_FILE="$PAUSE_FILE"
 
 cat > "$MOCK_BIN/systemctl" <<'STUB'
 #!/bin/bash
@@ -80,27 +79,20 @@ cat > "$MOCK_BIN/notify-send" <<'STUB'
 #!/bin/bash
 echo "$*" >> "$NOTIFY_LOG"
 STUB
-cat > "$MOCK_BIN/setsid" <<'STUB'
-#!/bin/bash
-echo "$*" >> "$SETSID_LOG"
-if { : >&9; } 2>/dev/null; then echo "fd9-open" >> "$SETSID_LOG"; fi
-echo "setsid-end" >> "$SETSID_LOG"
-STUB
 chmod +x "$MOCK_BIN"/*
 
 export PATH="$MOCK_BIN:$PATH"
-export GAMING_STATE_DIR="$STATE_DIR" GAMING_APPS_FILE="$APPS_FILE" GAMING_NO_WAIT=1
+export GAMING_STATE_DIR="$STATE_DIR" GAMING_APPS_FILE="$APPS_FILE"
 export XDG_RUNTIME_DIR="$T/run"
 
-USER_UNITS=(bonsai.service)
 SYS_UNITS=(docker.socket docker.service)
 TIMERS=(system-update.timer toolsmith.timer logbook-sync.timer)
-ALL_UNITS=("${USER_UNITS[@]}" "${SYS_UNITS[@]}" "${TIMERS[@]}")
+ALL_UNITS=("${SYS_UNITS[@]}" "${TIMERS[@]}")
 
 reset() {
     rm -rf "$T"
     mkdir -p "$T/run" "$STATE_DIR"
-    printf '%s\n' bonsai-cc-proxy.service "${ALL_UNITS[@]}" > "$ACTIVE"
+    printf '%s\n' "${ALL_UNITS[@]}" > "$ACTIVE"
     : > "$EVENTS"
     : > "$APPS_FILE"
 }
@@ -121,9 +113,6 @@ calls() {
     done
 }
 sorted() { sort | tr '\n' ' '; }
-index_of() { # index_of <unit> in a newline list on stdin
-    awk -v u="$1" '$0==u{print NR; exit}'
-}
 
 echo "== on: stops active units, records state, pause file first"
 reset
@@ -134,20 +123,18 @@ assert_eq "$rc" 0 'on must exit 0 when every stop succeeds'
 assert_has "$out" 'Game mode on' 'on did not print "Game mode on"'
 printf '%s\n' "$out" | grep -E 'VRAM free: 14(\.0)? GB' >/dev/null || fail 'on did not print VRAM free 14 GB from nvidia-smi 14336 MiB'
 [[ -s "$NOTIFY_LOG" ]] || fail 'on did not call notify-send'
-for u in "${USER_UNITS[@]}" "${TIMERS[@]}"; do
+for u in "${TIMERS[@]}"; do
     assert_file_has "$EVENTS" "^systemctl --user stop $u\$" "$u not stopped via systemctl --user stop"
 done
 for u in "${SYS_UNITS[@]}"; do
     assert_file_has "$EVENTS" "^sudo -n /usr/bin/systemctl stop $u\$" "$u not stopped via sudo -n /usr/bin/systemctl stop"
     assert_file_lacks "$EVENTS" "^systemctl --user stop $u\$" "system unit $u stopped with --user"
 done
-assert_file_lacks "$EVENTS" '^sudo .*(bonsai|timer)' 'user unit stopped through sudo'
-assert_file_lacks "$EVENTS" 'stop bonsai-cc-proxy' 'on stopped the proxy, so clients get a refused port instead of the game mode 503'
-assert_eq "$(sort "$ACTIVE" | tr '\n' ' ')" 'bonsai-cc-proxy.service gaming-gpu-log.service ' 'after on only the proxy and the GPU logger may be active'
+assert_file_lacks "$EVENTS" '^sudo .*timer' 'user timer stopped through sudo'
+assert_eq "$(sort "$ACTIVE" | tr '\n' ' ')" 'gaming-gpu-log.service ' 'after on only the GPU logger may be active'
 assert_file_lacks "$EVENTS" 'stop-saw-pause=n' 'a unit was stopped before the pause file existed'
 assert_file_has "$EVENTS" 'stop-saw-pause=y' 'no stop observed (pause ordering untestable)'
 [[ -f "$STATE_DIR/state" ]] || fail 'state file missing after on'
-[[ ! -s "$SETSID_LOG" ]] || fail 'setsid called with GAMING_NO_WAIT=1 during on'
 
 echo "== on: pause file contents"
 [[ -f "$PAUSE_FILE" ]] || fail 'pause file missing after on'
@@ -158,35 +145,29 @@ assert_file_has "$PAUSE_FILE" '^owner=gaming$' 'pause file lacks owner=gaming'
 assert_file_has "$PAUSE_FILE" '^max_age_hours=12$' 'pause file lacks max_age_hours=12'
 assert_file_has "$PAUSE_FILE" "^busy_file=$STATE_DIR/gpu-busy\$" 'pause file lacks busy_file in the state directory'
 assert_file_has "$PAUSE_FILE" '^max_total_hours=72$' 'pause file lacks max_total_hours=72'
-for n in bonsai.service bonsai-cc-proxy.service bonsai-http bonsai-cc-proxy bonsai-no-crash system-update.service toolsmith.service logbook-sync.service; do
+for n in system-update.service toolsmith.service logbook-sync.service; do
     assert_file_has "$PAUSE_FILE" "^pause=$n\$" "pause file lacks pause=$n"
 done
 assert_eq "$(grep -vE '^(since|owner|max_age_hours|busy_file|max_total_hours|pause)=' "$PAUSE_FILE" | grep -c . || true)" 0 'pause file has lines outside the key=value format'
 
 echo "== off: reverse order, state and pause removed"
 stops=$(calls stop)
-assert_eq "$(printf '%s\n' "$stops" | grep -c .)" 6 'expected one stop per active unit'
+assert_eq "$(printf '%s\n' "$stops" | grep -c .)" 5 'expected one stop per active unit'
 clear_events
 run_gaming off
 assert_eq "$rc" 0 'off must exit 0'
 assert_has "$out" 'Game mode off' 'off did not print "Game mode off"'
 starts=$(calls start)
 assert_eq "$(printf '%s\n' "$starts" | tr '\n' ' ')" "$(printf '%s\n' "$stops" | tac | tr '\n' ' ')" 'start order is not the reverse of stop order'
-bi=$(printf '%s\n' "$starts" | index_of bonsai.service)
-for t in "${TIMERS[@]}"; do
-    ti=$(printf '%s\n' "$starts" | index_of "$t")
-    (( ti < bi )) || fail "$t must start before bonsai.service"
-done
 for u in "${SYS_UNITS[@]}"; do
     assert_file_has "$EVENTS" "^sudo -n /usr/bin/systemctl start $u\$" "$u not started via sudo -n"
 done
-for u in "${USER_UNITS[@]}" "${TIMERS[@]}"; do
+for u in "${TIMERS[@]}"; do
     assert_file_has "$EVENTS" "^systemctl --user start $u\$" "$u not started via systemctl --user start"
 done
 [[ ! -e "$STATE_DIR/state" ]] || fail 'state file survived off'
 [[ ! -e "$PAUSE_FILE" ]] || fail 'pause file survived off'
-[[ ! -s "$SETSID_LOG" ]] || fail 'setsid called with GAMING_NO_WAIT=1 during off'
-assert_eq "$(sort "$ACTIVE" | tr '\n' ' ')" "$(printf '%s\n' bonsai-cc-proxy.service "${ALL_UNITS[@]}" | sort | tr '\n' ' ')" 'off did not restore the active set (the GPU logger must be stopped)'
+assert_eq "$(sort "$ACTIVE" | tr '\n' ' ')" "$(printf '%s\n' "${ALL_UNITS[@]}" | sort | tr '\n' ' ')" 'off did not restore the active set (the GPU logger must be stopped)'
 
 echo "== on twice keeps the first snapshot"
 reset
@@ -203,12 +184,12 @@ assert_eq "$(calls start | sorted)" "$(printf '%s\n' "${ALL_UNITS[@]}" | sorted)
 
 echo "== units inactive before on are never started"
 reset
-printf '%s\n' bonsai.service docker.socket system-update.timer logbook-sync.timer > "$ACTIVE"
+printf '%s\n' docker.socket system-update.timer logbook-sync.timer > "$ACTIVE"
 run_gaming on
 assert_eq "$rc" 0 'on with partly inactive units must exit 0'
 run_gaming off
 assert_eq "$rc" 0 'off must exit 0'
-assert_eq "$(calls start | sorted)" "$(printf '%s\n' bonsai.service docker.socket system-update.timer logbook-sync.timer | sorted)" 'off started a different set than was active'
+assert_eq "$(calls start | sorted)" "$(printf '%s\n' docker.socket system-update.timer logbook-sync.timer | sorted)" 'off started a different set than was active'
 assert_file_lacks "$EVENTS" 'start docker\.service' 'inactive docker.service was started'
 assert_file_lacks "$EVENTS" 'start toolsmith\.timer' 'inactive toolsmith.timer was started'
 
@@ -221,18 +202,18 @@ assert_eq "$(calls start | grep -c . || true)" 0 'off without on started units'
 assert_file_lacks "$EVENTS" ' start ' 'off without on called a start'
 [[ ! -e "$STATE_DIR/state" ]] || fail 'off without on created state'
 
-echo "== stop failure of the second unit"
+echo "== one unit fails to stop"
 reset
-echo bonsai.service > "$FAIL_STOP"
+echo toolsmith.timer > "$FAIL_STOP"
 run_gaming on
 assert_nonzero "$rc" 'stop failure must give a non-zero exit'
 line=$(printf '%s\n' "$out" | grep -F 'Not stopped:' || true)
 [[ -n "$line" ]] || fail 'no "Not stopped:" in output'
-assert_has "$line" 'bonsai.service' 'failed unit not named after Not stopped:'
+assert_has "$line" 'toolsmith.timer' 'failed unit not named after Not stopped:'
 assert_lacks "$line" 'docker' 'Not stopped lists a unit that stopped'
-assert_lacks "$line" 'timer' 'Not stopped lists a timer that stopped'
+assert_lacks "$line" 'system-update' 'Not stopped lists a timer that stopped'
 assert_eq "$(calls stop | sorted)" "$(printf '%s\n' "${ALL_UNITS[@]}" | sorted)" 'a failure stopped the run early'
-assert_eq "$(sort "$ACTIVE" | tr '\n' ' ')" 'bonsai-cc-proxy.service bonsai.service gaming-gpu-log.service ' 'only the proxy, the GPU logger and the failing unit may remain active'
+assert_eq "$(sort "$ACTIVE" | tr '\n' ' ')" 'gaming-gpu-log.service toolsmith.timer ' 'only the GPU logger and the failing unit may remain active'
 
 echo "== sudo has no rule"
 reset
@@ -243,9 +224,8 @@ line=$(printf '%s\n' "$out" | grep -F 'Not stopped:' || true)
 [[ -n "$line" ]] || fail 'no "Not stopped:" when sudo fails'
 assert_has "$line" 'docker.socket' 'docker.socket not named'
 assert_has "$line" 'docker.service' 'docker.service not named'
-assert_lacks "$line" 'bonsai' 'user unit reported though stopped without sudo'
 assert_lacks "$line" 'timer' 'timer reported though stopped without sudo'
-assert_eq "$(sort "$ACTIVE" | tr '\n' ' ')" 'bonsai-cc-proxy.service docker.service docker.socket gaming-gpu-log.service ' 'user units/timers must stop even without sudo'
+assert_eq "$(sort "$ACTIVE" | tr '\n' ' ')" 'docker.service docker.socket gaming-gpu-log.service ' 'timers must stop even without sudo'
 
 echo "== start failure on off"
 reset
@@ -257,7 +237,7 @@ assert_nonzero "$rc" 'start failure must give a non-zero exit'
 line=$(printf '%s\n' "$out" | grep -F 'Not started:' || true)
 [[ -n "$line" ]] || fail 'no "Not started:" in output'
 assert_has "$line" 'toolsmith.timer' 'failed unit not named after Not started:'
-assert_lacks "$line" 'bonsai' 'Not started lists a unit that started'
+assert_lacks "$line" 'docker' 'Not started lists a unit that started'
 assert_eq "$(calls start | sorted)" "$(printf '%s\n' "${ALL_UNITS[@]}" | sorted)" 'start failure stopped the loop early'
 
 echo "== app patterns: an app that crashes while stopping leaves no failed unit"
@@ -293,7 +273,7 @@ assert_has "$out" 'Game mode on' 'bare gaming did not turn on'
 [[ -f "$STATE_DIR/state" ]] || fail 'bare gaming did not create state'
 run_gaming status
 assert_has "$out" 'Game mode on since' 'status when on'
-assert_has "$out" 'bonsai.service' 'status does not list stopped units'
+assert_has "$out" 'toolsmith.timer' 'status does not list stopped timers'
 assert_has "$out" 'docker.socket' 'status does not list stopped system units'
 run_gaming
 assert_has "$out" 'Game mode off' 'bare gaming did not turn off'
@@ -330,42 +310,6 @@ assert_eq "$(calls stop | grep -c . || true)" 0 'run while on stopped units agai
 run_gaming off
 assert_eq "$(calls start | sorted)" "$(printf '%s\n' "${ALL_UNITS[@]}" | sorted)" 'off after run-while-on lost the snapshot'
 
-echo "== off: Bonsai health wait reports success and failure"
-cat > "$MOCK_BIN/curl" <<'STUB'
-#!/bin/bash
-[[ ! -f "$CURL_FAIL" ]]
-STUB
-printf '#!/bin/bash\n' > "$MOCK_BIN/sleep"
-chmod +x "$MOCK_BIN/curl" "$MOCK_BIN/sleep"
-export CURL_FAIL="$T/curl-fail"
-reset; : > "$NOTIFY_LOG"
-run_gaming _wait-bonsai
-assert_eq "$rc" 0 'health wait failed while /health answered'
-assert_has "$out" 'Bonsai is back' 'health wait did not report Bonsai back'
-touch "$CURL_FAIL"
-GAMING_HEALTH_WAIT=1 run_gaming _wait-bonsai
-assert_nonzero "$rc" 'health wait succeeded while /health never answered'
-assert_has "$out" 'Bonsai did not answer' 'health wait did not report the failure'
-assert_file_has "$NOTIFY_LOG" 'Bonsai did not answer' 'failure was not sent as a notification'
-rm -f "$MOCK_BIN/curl" "$MOCK_BIN/sleep"
-
-echo "== the background Bonsai wait does not hold the command lock"
-reset; : > "$SETSID_LOG"
-run_gaming on
-GAMING_NO_WAIT=0 run_gaming off
-for _ in $(seq 50); do grep -qx setsid-end "$SETSID_LOG" && break; sleep 0.1; done
-assert_file_has "$SETSID_LOG" '_wait-bonsai' 'off did not start the Bonsai wait'
-assert_file_lacks "$SETSID_LOG" 'fd9-open' 'the Bonsai wait inherited the lock on fd 9, so the next gaming on blocks for up to the health wait'
-
-echo "== an inactive user service is neither recorded nor restarted"
-reset
-grep -vxF bonsai.service "$ACTIVE" > "$ACTIVE.new"; mv "$ACTIVE.new" "$ACTIVE"
-run_gaming on
-assert_file_lacks "$STATE_DIR/state" 'bonsai\.service' 'an inactive user service was recorded as stopped'
-clear_events
-run_gaming off
-assert_lacks "$(calls start)" 'bonsai.service' 'off started a user service that was not running before on'
-
 echo "== a timer's service that is running now is named and left alone"
 reset
 echo system-update.service >> "$ACTIVE"
@@ -388,7 +332,7 @@ echo "== usage errors"
 reset
 run_gaming run
 assert_eq "$rc" 2 'run without a command must exit 2'
-assert_lacks "$(calls stop)" 'bonsai.service' 'run without a command must not stop anything'
+assert_eq "$(calls stop)" '' 'run without a command must not stop anything'
 run_gaming bogus
 assert_eq "$rc" 2 'an unknown subcommand must exit 2'
 

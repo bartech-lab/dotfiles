@@ -59,7 +59,7 @@ system-update.service
 `~/.config/launchd-heartbeat/probes.conf`, one probe per line: a name, then the command.
 
 ```
-bonsai-http curl -sf -m 5 http://127.0.0.1:8080/health
+ntfy-http   curl -sf -m 5 http://127.0.0.1:2586/v1/health
 disk-root   test "$(df -P / | awk 'NR==2 {print int($5)}')" -lt 90
 ```
 
@@ -79,8 +79,8 @@ owner=gaming
 max_age_hours=12
 busy_file=/run/user/1000/gaming/gpu-busy
 max_total_hours=72
-pause=bonsai.service
-pause=bonsai-http
+pause=system-update.service
+pause=toolsmith.service
 ```
 
 ### Job records

@@ -573,9 +573,8 @@ class Findings(Tmp):
             self.assertTrue(any('memory' in t.lower() for t in texts(s, 'bad')), s['findings'])
             self.assertEqual(s['game_log']['vram_warnings'], 2)
         memory = lambda s: ' '.join(t for t in texts(s, 'bad') if 'memory' in t.lower()).lower()
-        self.assertTrue('game mode' in memory(off) or 'bonsai' in memory(off), memory(off))
+        self.assertIn('game mode', memory(off))
         self.assertNotIn('game mode', memory(on))
-        self.assertNotIn('bonsai', memory(on))
 
     def test_game_log_counters(self):
         evs = [ev(10.2, 'disconnect'), ev(12.7, 'pso_cache', value='Disabled'),

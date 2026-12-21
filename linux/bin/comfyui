@@ -4,7 +4,7 @@
 # Over COMFYUI_MEM (default 32G) only ComfyUI is killed. Extra arguments go to main.py.
 # --collect: a scope killed for memory is removed, so the next start can reuse the name.
 # --disable-pinned-memory: pinned (locked) RAM cannot be reclaimed and made up most of the measured 29-31 GB peaks.
-# Game mode frees the GPU (Bonsai holds about 12 GB of 16). If this script turned it on, it turns it off when
+# Game mode stops Docker, heavy timers and monitor apps. If this script turned it on, it turns it off when
 # ComfyUI exits; if game mode was already on, it stays on.
 set -euo pipefail
 cd "$HOME/Projects/faceswap/ComfyUI"

@@ -268,8 +268,8 @@ it sets the archpc settings (Marketplace theme, Deep colours, `noHomeRedirect.js
 
 ## Optional: Game Mode (gaming-mode, Linux only)
 
-Not installed by `./install.sh`. `gaming` (or Meta+Shift+G) stops Bonsai, Docker, heavy
-timers, monitor apps and Discord before a game; running it again restores what it stopped.
+Not installed by `./install.sh`. `gaming` (or Meta+Shift+G) stops Docker, heavy
+timers and monitor apps before a game; running it again restores what it stopped.
 
 ```bash
 bash ~/dotfiles/gaming-mode/setup.sh

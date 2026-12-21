@@ -156,16 +156,16 @@ printf 'last_success=%s\nmax_age_hours=1\n' "$((now - 1800))" > "$JOB_DIR/early.
 status
 [[ $status_rc -eq 2 && $out == *"FAIL late stale"* && $out == *"ok early"* && $out != *"FAIL early"* ]] || fail "90 minutes is stale for max_age_hours=1, 30 minutes is ok: rc=$status_rc $out"
 
-reset down.service bonsai
-printf 'bonsai-http false\nbonsai-h false\n' > "$CONF_DIR/probes.conf"
-printf 'since=%s\nowner=me\nmax_age_hours=12\npause=bonsai-http\n' "$(date +%s)" > "$TEST_ROOT/pause"
+reset down.service web
+printf 'web-http false\nweb-h false\n' > "$CONF_DIR/probes.conf"
+printf 'since=%s\nowner=me\nmax_age_hours=12\npause=web-http\n' "$(date +%s)" > "$TEST_ROOT/pause"
 rc=0
 out=$(HEARTBEAT_PAUSE_FILE="$TEST_ROOT/pause" bash "$SCRIPT_DIR/heartbeat.sh" --status 2>&1) || rc=$?
 [[ $rc -eq 2 ]] || fail "unpaused look-alike names keep the exit at 2: rc=$rc $out"
-[[ $out == *"paused bonsai-http owner=me"* ]] || fail "bonsai-http is paused: $out"
-grep -Eq '^FAIL bonsai-h ' <<< "$out" || fail "bonsai-h is not paused by pause=bonsai-http: $out"
-grep -Eq '^FAIL bonsai ' <<< "$out" || fail "label bonsai is not paused by pause=bonsai-http: $out"
-grep -Eq '^(ok|FAIL) bonsai-http' <<< "$out" && fail "paused bonsai-http is still reported: $out"
+[[ $out == *"paused web-http owner=me"* ]] || fail "web-http is paused: $out"
+grep -Eq '^FAIL web-h ' <<< "$out" || fail "web-h is not paused by pause=web-http: $out"
+grep -Eq '^FAIL web ' <<< "$out" || fail "label web is not paused by pause=web-http: $out"
+grep -Eq '^(ok|FAIL) web-http' <<< "$out" && fail "paused web-http is still reported: $out"
 rm -f "$TEST_ROOT/pause"
 
 cat > "$MOCK_BIN/systemctl" <<'SH'

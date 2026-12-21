@@ -416,7 +416,7 @@ def findings(s, meta):
     if s['stutters_per_10min'] >= 5:
         add('warn', f"{s['stutters_per_10min']} stutters per 10 minutes; the worst frame took {s['worst_stutter_ms']:.0f} ms.")
     if log['vram_warnings'] or (system['vram_peak_mib'] and system['vram_total_mib'] and system['vram_peak_mib'] >= 0.93 * system['vram_total_mib']):
-        why = '' if settings.get('game_mode_on') else ' Game mode was off, so Bonsai held most of it.'
+        why = '' if settings.get('game_mode_on') else ' Game mode was off.'
         add('bad', f"Graphics memory ran short: {log['vram_warnings']} warning(s) in the game log, peak {system['vram_peak_mib'] or 0:.0f} of {system['vram_total_mib'] or 0:.0f} MiB.{why}")
     if (system['cpu_temp_max'] or 0) >= 93 or s['causes'].get('throttle'):
         add('warn', f"Overheating or a hardware slowdown was recorded (CPU peak {system['cpu_temp_max']} °C, GPU peak {system['gpu_temp_max']} °C).")

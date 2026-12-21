@@ -488,7 +488,7 @@ GITCONF
         chmod +x ~/.config/launchd-heartbeat/launchd-heartbeat
         mkdir -p ~/.local/bin
         install -m 755 "$DOTFILES_DIR/launchd-heartbeat/job-status.sh" ~/.local/bin/job-status
-        # archpc probes (bonsai, ntfy, filen, gh runner) live in dotfiles; edit them there
+        # archpc probes (ntfy, filen, gh runner) live in dotfiles; edit them there
         if [[ "$(hostname)" == archpc ]]; then
             ln -sfn "$DOTFILES_DIR/launchd-heartbeat/probes.archpc.conf" ~/.config/launchd-heartbeat/probes.conf
         fi
@@ -1012,11 +1012,6 @@ if [[ "$DOTFILES_OS" == linux ]]; then
     config_symlinks "$DOTFILES_DIR/linux/chromium-flags.conf" "$HOME/.config/chromium-flags.conf" "Chromium flags (CDP port 9222)"
     config_symlinks "$DOTFILES_DIR/linux/spotify-flags.conf" "$HOME/.config/spotify-flags.conf" "Spotify flags"
 
-    # Bonsai units (archpc only; After= only: starting the proxy must not start Bonsai)
-    config_symlinks "$DOTFILES_DIR/linux/systemd/bonsai.service" "$HOME/.config/systemd/user/bonsai.service" "Bonsai unit"
-    config_symlinks "$DOTFILES_DIR/linux/systemd/bonsai-cc-proxy.service" "$HOME/.config/systemd/user/bonsai-cc-proxy.service" "Bonsai proxy unit"
-    config_symlinks "$DOTFILES_DIR/linux/bin/bonsai-cc-proxy.py" "$HOME/.local/bin/bonsai-cc-proxy.py" "Bonsai proxy script"
-
     # Portal only starts once the session has WAYLAND_DISPLAY (else it picks gtk.portal and Dolphin aborts)
     config_symlinks "$DOTFILES_DIR/linux/systemd/xdg-desktop-portal.service.d/require-session.conf" "$HOME/.config/systemd/user/xdg-desktop-portal.service.d/require-session.conf" "Portal session condition"
 
@@ -1066,7 +1061,7 @@ if [[ "$DOTFILES_OS" == linux ]]; then
     fi
 
     # Personal scripts
-    for script in ark-extract-delete check-browser-logout-hook chrome-launch comfyui cpu-uv-check cpu-uv-test hw-log llama-prof-watch photo-dupes photo-shrink sgsearch video-shrink; do
+    for script in ark-extract-delete check-browser-logout-hook chrome-launch comfyui cpu-uv-check cpu-uv-test hw-log photo-dupes photo-shrink sgsearch video-shrink; do
         config_symlinks "$DOTFILES_DIR/linux/bin/$script" "$HOME/.local/bin/$script" "$script"
     done
 

@@ -1,9 +1,7 @@
-# omp runs against the local bonsai-2-27b model only, so its 200K window is the
-# scarce resource. By default omp ships 11 tool schemas plus the xd:// device
-# docs on every request.
+# By default omp ships 11 tool schemas plus the xd:// device docs on every request.
 #
-# Measured 2026-09-20 on the Mac (PI_REQ_DEBUG capture, counted with the model
-# server's own tokenizer):
+# Measured 2026-09-20 on the Mac (PI_REQ_DEBUG capture, counted with the tokenizer
+# of the model used then):
 #   default             26,033 tokens  13.0% of 200K
 #   list below          21,490 tokens  10.7% of 200K
 #

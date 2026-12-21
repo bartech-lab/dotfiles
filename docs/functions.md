@@ -434,7 +434,7 @@ Run `tfg --help` for usage.
 
 ### gaming
 
-Linux only. Run `gaming` (or press Meta+Shift+G) before a game: it stops Bonsai, Docker, heavy timers, monitor apps and Discord. Run it again afterwards to restart exactly what it stopped.
+Linux only. Run `gaming` (or press Meta+Shift+G) before a game: it stops Docker, heavy timers and monitor apps. Run it again afterwards to restart exactly what it stopped.
 `gaming status` shows what is stopped; `gaming run -- %command%` as a Steam launch option does both around one game.
 Installed by `gaming-mode/setup.sh`; see [gaming-mode README](../gaming-mode/README.md).
 
@@ -637,11 +637,10 @@ Applies performance-focused defaults: disables animations, enables fast key repe
 | `ark-extract-delete <archive>...` | Extract each archive into its own folder with Ark, then delete the archive |
 | `check-browser-logout-hook` | One-shot login check that the last logout quit Brave and Chromium cleanly |
 | `chrome-launch` | Start Google Chrome with the open-file limit raised to the hard limit, for WebGPU games |
-| `comfyui [args]` | Start ComfyUI from `~/Projects/faceswap/ComfyUI` in its own memory scope (default 32G, `COMFYUI_MEM` overrides), with pinned memory off; turns game mode on first (freeing the GPU) and off again on exit, unless it was already on |
+| `comfyui [args]` | Start ComfyUI from `~/Projects/faceswap/ComfyUI` in its own memory scope (default 32G, `COMFYUI_MEM` overrides), with pinned memory off; turns game mode on first and off again on exit, unless it was already on |
 | `cpu-uv-check` | After a Curve Optimizer change: report CPU hardware errors and unclean shutdowns |
 | `cpu-uv-test` | Per-core stability test for Ryzen Curve Optimizer undervolts |
 | `hw-log [file]` | Log CPU, GPU, temperatures, fans and power to CSV every 10 s |
-| `llama-prof-watch <pid>` | Profile llama-server when it burns CPU power with an idle GPU |
 | `photo-dupes [--out DIR] [--window S] [--threshold T] DIR...` | Report exact and near-duplicate photos (shots within a minute that look alike) with a sharpness score, a suggested keeper and contact sheets; changes nothing |
 | `photo-shrink [--apply] DIR...` | Shrink phone photos to JPG keeping HDR: copy the iPhone ProRAW embedded HDR JPEG out byte for byte, rename JPEGs saved as `.DNG`, re-save quality-100 JPGs, PNG and HEIC at quality 90; skips any file with an HDR gain map; dry run unless `--apply`, originals go to the trash |
 | `sgsearch` | Code search across public repositories through Sourcegraph's public API |

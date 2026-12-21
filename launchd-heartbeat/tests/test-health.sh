@@ -128,17 +128,17 @@ cat > "$PROBES" <<'EOF'
 good-probe true
 args-probe test 1 -eq 1
 pipe-probe echo hi | grep -q hi
-bonsai-http false
+web-http false
 EOF
 heartbeat
 assert_contains "$LOG_FILE" 'good-probe' 'healthy probe not logged to heartbeat.log'
 assert_contains "$LOG_FILE" 'args-probe' 'probe with arguments not run as a command'
 assert_contains "$LOG_FILE" 'pipe-probe' 'probe with a pipe not run through bash -c'
-assert_contains "$ERROR_LOG" 'bonsai-http' 'failed probe not logged to error.log'
+assert_contains "$ERROR_LOG" 'web-http' 'failed probe not logged to error.log'
 assert_not_contains "$ERROR_LOG" 'good-probe' 'healthy probe logged as a problem'
 assert_not_contains "$LOG_FILE" 'commented-probe' 'commented probe was run'
 assert_not_contains "$ERROR_LOG" 'commented-probe' 'commented probe was run'
-assert_contains "$NOTIFY_LOG" 'launchd heartbeat Failed or missing: bonsai-http (failed)' \
+assert_contains "$NOTIFY_LOG" 'launchd heartbeat Failed or missing: web-http (failed)' \
     'notification did not name the failed probe'
 assert_eq "$(notify_count)" 1 'one problem run must send one notification'
 assert_not_contains "$NOTIFY_LOG" 'good-probe' 'notification included a healthy probe'
@@ -154,7 +154,7 @@ assert_contains "$NOTIFY_LOG" 'second-probe (failed)' 'changed notification miss
 heartbeat
 assert_eq "$(notify_count)" 2 'recovery sent a notification'
 [[ ! -s "$LAST_NOTIFIED" ]] || fail 'last-notified was not emptied on recovery'
-printf 'bonsai-http false\n' > "$PROBES"
+printf 'web-http false\n' > "$PROBES"
 heartbeat
 assert_eq "$(notify_count)" 3 'same problem after recovery did not notify again'
 
