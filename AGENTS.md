@@ -50,5 +50,5 @@ Run the smallest relevant checks before finishing:
 ## Git Hygiene
 
 - Never revert unrelated local changes.
-- Keep commits scoped and message style consistent with repo history (`feat:`, `fix:`, etc.).
+- Keep commits scoped.
 - Do not use destructive git operations unless explicitly requested.
