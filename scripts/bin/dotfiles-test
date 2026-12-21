@@ -12,11 +12,11 @@ case "${1-}" in
   *) echo "dotfiles-test: unknown argument: $1" >&2; usage >&2; exit 2 ;;
 esac
 
+# A push hook exports these, and they would redirect the git calls here and inside tests.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+
 root="$(git -C "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" rev-parse --show-toplevel)" || exit 2
 cd "$root" || exit 2
-
-# A push hook exports these, and they would redirect the git calls inside tests.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 
 limit="${TEST_TIMEOUT:-300}"
 log="$(mktemp)"
