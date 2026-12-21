@@ -56,7 +56,7 @@ else
     unit_dir="$HOME/.config/systemd/user"
     mkdir -p "$unit_dir"
     for unit in filen-patches.path filen-patches.service; do
-        sed "s|__DOTFILES__|$DOTFILES_DIR|g" "$SRC_DIR/$unit" > "$unit_dir/$unit"
+        ln -sf "$SRC_DIR/$unit" "$unit_dir/$unit"
     done
     systemctl --user daemon-reload
     systemctl --user enable --now filen-patches.path
