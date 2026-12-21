@@ -599,7 +599,7 @@ For the full workflow and file paths, see [discord-openasar.md](discord-openasar
 
 ### filen-fix-sync-retry
 
-Patches Filen's `app.asar` so a sync pair with failed tasks retries 60 s after the first halted cycle. Unpatched, one failed file stops the whole pair until "Resume" is clicked in the GUI.
+Patches Filen's `app.asar` so a sync pair with failed tasks retries 60 s after the first halted cycle, and clears the stale UI sync errors once a subsequent cycle succeeds. Unpatched, one failed file stops the whole pair until "Resume" is clicked in the GUI, and the red Issues badge and error banner stay stuck even after the worker recovers.
 
 ```bash
 filen-fix-sync-retry [--check]

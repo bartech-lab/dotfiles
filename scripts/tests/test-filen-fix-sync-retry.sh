@@ -27,17 +27,38 @@ run() {
 LINE='                this.worker.logger.log("error", "Not continueing sync cycle, got taskErrors or localTreeErrors", this.syncPair.localPath);'
 LINE_LEN=${#LINE}
 
+read -r -d '' UI_BLOCK <<'EOF' || true
+(Oi.type === "cycleSuccess" || Oi.type === "cycleStarted" || Oi.type === "cycleRestarting") && ti((bi) => ({
+          ...bi,
+          [Oi.syncPair.uuid]: null
+        })), Oi.type === "cycleError" && Qr((bi) => ({
+          ...bi,
+          [Oi.syncPair.uuid]: bi[Oi.syncPair.uuid] ? [
+            {
+              type: "cycle",
+              error: Oi.data.error,
+              uuid: Oi.data.uuid
+            },
+EOF
+
+# Second renderer block with different minified identifiers.
+UI_BLOCK_ALT=${UI_BLOCK//Oi/ev}
+UI_BLOCK_ALT=${UI_BLOCK_ALT//ti/setConfirm}
+UI_BLOCK_ALT=${UI_BLOCK_ALT//bi/prev}
+UI_BLOCK_ALT=${UI_BLOCK_ALT//Qr/setErrs}
+
 head -c 3001 /dev/urandom > "$TEST_ROOT/prefix"
 head -c 2503 /dev/urandom > "$TEST_ROOT/suffix"
 head -c 777 /dev/urandom > "$TEST_ROOT/middle"
 PREFIX_LEN=$(size_of "$TEST_ROOT/prefix")
 SUFFIX_LEN=$(size_of "$TEST_ROOT/suffix")
+MIDDLE_LEN=$(size_of "$TEST_ROOT/middle")
 
-# Fixture: prefix + line + newline + suffix.
+# Fixture: prefix + worker line + middle + UI block + suffix.
 build_one() {
-  { cat "$TEST_ROOT/prefix"; printf '%s\n' "$LINE"; cat "$TEST_ROOT/suffix"; } > "$1"
+  { cat "$TEST_ROOT/prefix"; printf '%s\n' "$LINE"; cat "$TEST_ROOT/middle"; printf '%s\n' "$UI_BLOCK"; cat "$TEST_ROOT/suffix"; } > "$1"
 }
-SUFFIX_LEN=$((SUFFIX_LEN + 1)) # the newline after the line belongs to the suffix region
+SUFFIX_LEN=$((SUFFIX_LEN + 1)) # the newline after UI_BLOCK belongs to the suffix region
 
 export FILEN_ASAR="$TEST_ROOT/app.asar"
 
@@ -75,6 +96,33 @@ if cmp -s "$TEST_ROOT/got_region" "$TEST_ROOT/want_region"; then fail "patched r
 if grep -qF 'Not continueing sync cycle, got taskErrors or localTreeErrors' "$FILEN_ASAR"; then
   fail "known line text still present after patch"
 fi
+# Middle bytes between worker line and UI block must be untouched.
+tail -c +"$((PREFIX_LEN + LINE_LEN + 2))" "$FILEN_ASAR" | head -c "$MIDDLE_LEN" > "$TEST_ROOT/got_middle"
+cmp -s "$TEST_ROOT/got_middle" "$TEST_ROOT/middle" || fail "bytes between worker and UI patches changed"
+
+# F3b: patched renderer JS executes and clears stale errors on cycleSuccess without churning clean state.
+if command -v node >/dev/null 2>&1; then
+  UI_OFFSET=$((PREFIX_LEN + LINE_LEN + 1 + MIDDLE_LEN))
+  UI_LEN=${#UI_BLOCK}
+  PATCHED_UI=$(tail -c +"$((UI_OFFSET + 1))" "$FILEN_ASAR" | head -c "$UI_LEN")
+  node -e '
+    const snippet = process.argv[1];
+    const fn = new Function("Oi", "ti", "Qr", snippet + " ...(bi[Oi.syncPair.uuid] ?? [])] : [{ type: \"cycle\", error: Oi.data.error, uuid: Oi.data.uuid }] }));");
+    let confirms = { u1: "pending" };
+    let errs = { u1: [{ type: "task", uuid: "e1" }], u2: [{ type: "task", uuid: "e2" }] };
+    const ti = (u) => { confirms = u(confirms); };
+    const Qr = (u) => { errs = u(errs); };
+    fn({ type: "cycleSuccess", syncPair: { uuid: "u1" } }, ti, Qr);
+    if (confirms.u1 !== null) throw new Error("confirm not cleared");
+    if (errs.u1.length !== 0) throw new Error("u1 errors not cleared on cycleSuccess");
+    if (errs.u2.length !== 1) throw new Error("u2 errors unexpectedly touched");
+    const refBefore = errs;
+    fn({ type: "cycleSuccess", syncPair: { uuid: "u1" } }, ti, Qr);
+    if (errs !== refBefore) throw new Error("clean cycleSuccess allocated new state object");
+    fn({ type: "cycleError", syncPair: { uuid: "u1" }, data: { error: "boom", uuid: "c1" } }, ti, Qr);
+    if (errs.u1.length !== 1 || errs.u1[0].uuid !== "c1") throw new Error("cycleError did not record error");
+  ' "$PATCHED_UI" || fail "patched UI JS failed runtime check"
+fi
 
 # F5: --check after patch.
 run --check
@@ -89,8 +137,27 @@ case "$OUT" in *"already patched"*) ;; *) fail "second run: stdout lacks 'alread
 [[ "$(hash_of "$FILEN_ASAR")" == "$H1" ]] || fail "second run changed a patched file"
 cp "$FILEN_ASAR" "$TEST_ROOT/patched"
 
-# F6: zero and two occurrences.
-{ cat "$TEST_ROOT/prefix"; printf 'unrelated\n'; cat "$TEST_ROOT/suffix"; } > "$FILEN_ASAR"
+# F5b: two renderer bundles with different minified names, plus upgrade from worker-only patched file.
+{ cat "$TEST_ROOT/prefix"; printf '%s\n' "$LINE"; cat "$TEST_ROOT/middle"; printf '%s\n' "$UI_BLOCK"; cat "$TEST_ROOT/middle"; printf '%s\n' "$UI_BLOCK_ALT"; cat "$TEST_ROOT/suffix"; } > "$FILEN_ASAR"
+ORIG_SZ=$(size_of "$FILEN_ASAR")
+run
+[[ $RC -eq 0 ]] || fail "two UI bundles patch: expected exit 0, got $RC ($ERR)"
+[[ "$(size_of "$FILEN_ASAR")" == "$ORIG_SZ" ]] || fail "two UI bundles patch changed size"
+run --check
+[[ $RC -eq 0 ]] || fail "two UI bundles --check: expected exit 0, got $RC"
+
+# Worker already patched, UI unpatched -> --check returns 1, patch updates UI only.
+tail -c +"$((PREFIX_LEN + 1))" "$TEST_ROOT/patched" | head -c "$LINE_LEN" > "$TEST_ROOT/patched_worker_line"
+{ cat "$TEST_ROOT/prefix"; cat "$TEST_ROOT/patched_worker_line"; printf '\n'; cat "$TEST_ROOT/middle"; printf '%s\n' "$UI_BLOCK"; cat "$TEST_ROOT/suffix"; } > "$FILEN_ASAR"
+run --check
+[[ $RC -eq 1 ]] || fail "worker-only patched --check: expected exit 1, got $RC"
+run
+[[ $RC -eq 0 ]] || fail "worker-only upgrade: expected exit 0, got $RC ($ERR)"
+run --check
+[[ $RC -eq 0 ]] || fail "worker-only upgrade --check: expected exit 0, got $RC"
+
+# F6: zero and two worker occurrences, and missing renderer block.
+{ cat "$TEST_ROOT/prefix"; printf 'unrelated\n'; cat "$TEST_ROOT/middle"; printf '%s\n' "$UI_BLOCK"; cat "$TEST_ROOT/suffix"; } > "$FILEN_ASAR"
 H=$(hash_of "$FILEN_ASAR")
 for flag in "" "--check"; do
   # shellcheck disable=SC2086
@@ -100,7 +167,7 @@ for flag in "" "--check"; do
   [[ "$(hash_of "$FILEN_ASAR")" == "$H" ]] || fail "zero occurrences ($flag): file modified"
 done
 
-{ cat "$TEST_ROOT/prefix"; printf '%s\n' "$LINE"; cat "$TEST_ROOT/middle"; printf '%s\n' "$LINE"; cat "$TEST_ROOT/suffix"; } > "$FILEN_ASAR"
+{ cat "$TEST_ROOT/prefix"; printf '%s\n' "$LINE"; cat "$TEST_ROOT/middle"; printf '%s\n' "$LINE"; cat "$TEST_ROOT/middle"; printf '%s\n' "$UI_BLOCK"; cat "$TEST_ROOT/suffix"; } > "$FILEN_ASAR"
 H=$(hash_of "$FILEN_ASAR")
 for flag in "" "--check"; do
   # shellcheck disable=SC2086
@@ -110,10 +177,20 @@ for flag in "" "--check"; do
   [[ "$(hash_of "$FILEN_ASAR")" == "$H" ]] || fail "two occurrences ($flag): file modified"
 done
 
+{ cat "$TEST_ROOT/prefix"; printf '%s\n' "$LINE"; cat "$TEST_ROOT/suffix"; } > "$FILEN_ASAR"
+H=$(hash_of "$FILEN_ASAR")
+for flag in "" "--check"; do
+  # shellcheck disable=SC2086
+  run $flag
+  [[ $RC -eq 2 ]] || fail "missing UI block ($flag): expected exit 2, got $RC"
+  case "$OUT" in *"expected >=1 renderer cycleSuccess block, found 0"*) ;; *) fail "missing UI block ($flag): bad message: $OUT" ;; esac
+  [[ "$(hash_of "$FILEN_ASAR")" == "$H" ]] || fail "missing UI block ($flag): file modified"
+done
+
 # F7: one byte different (correct spelling) counts as zero occurrences.
 NEAR=${LINE/continueing/continuing}
 [[ "$NEAR" != "$LINE" ]] || fail "test bug: near-miss equals line"
-{ cat "$TEST_ROOT/prefix"; printf '%s\n' "$NEAR"; cat "$TEST_ROOT/suffix"; } > "$FILEN_ASAR"
+{ cat "$TEST_ROOT/prefix"; printf '%s\n' "$NEAR"; cat "$TEST_ROOT/middle"; printf '%s\n' "$UI_BLOCK"; cat "$TEST_ROOT/suffix"; } > "$FILEN_ASAR"
 H=$(hash_of "$FILEN_ASAR")
 for flag in "" "--check"; do
   # shellcheck disable=SC2086
