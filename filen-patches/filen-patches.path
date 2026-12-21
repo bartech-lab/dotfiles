@@ -1,0 +1,9 @@
+[Unit]
+Description=Reapply Filen app.asar patches when the patch tools change
+
+[Path]
+PathChanged=__DOTFILES__/scripts/bin/filen-fix-sync-retry
+PathChanged=__DOTFILES__/scripts/bin/filen-fix-window
+
+[Install]
+WantedBy=paths.target

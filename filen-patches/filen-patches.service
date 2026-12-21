@@ -1,0 +1,7 @@
+[Unit]
+Description=Reapply Filen app.asar patches
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sudo -n __DOTFILES__/scripts/bin/filen-fix-window
+ExecStart=/usr/bin/sudo -n __DOTFILES__/scripts/bin/filen-fix-sync-retry

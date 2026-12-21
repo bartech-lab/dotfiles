@@ -6,6 +6,9 @@
 # and at login (also called from install.sh when Filen.app is installed).
 # Linux: pacman hook that reruns filen-fix-window and filen-fix-sync-retry
 # after every filen-desktop-bin install or upgrade (needs sudo, opt-in).
+# Both: rerun the patches when the patch tools change (e.g. after git pull),
+# so a new patch reaches every machine without waiting for a Filen update.
+# Linux does it with the filen-patches.path user unit (needs passwordless sudo).
 # Safe to re-run.
 
 set -euo pipefail
@@ -49,6 +52,15 @@ else
     sed "s|__DOTFILES__|$DOTFILES_DIR|g" "$SRC_DIR/filen-desktop-patches.hook" \
         | sudo tee "$hook" >/dev/null
     echo "Installed $hook"
+
+    unit_dir="$HOME/.config/systemd/user"
+    mkdir -p "$unit_dir"
+    for unit in filen-patches.path filen-patches.service; do
+        sed "s|__DOTFILES__|$DOTFILES_DIR|g" "$SRC_DIR/$unit" > "$unit_dir/$unit"
+    done
+    systemctl --user daemon-reload
+    systemctl --user enable --now filen-patches.path
+    echo "Enabled filen-patches.path (reapplies patches when the tools change)"
 fi
 
 "$DOTFILES_DIR/scripts/bin/filen-fix-sync-retry"
