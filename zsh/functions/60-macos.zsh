@@ -162,6 +162,11 @@ macos-defaults() {
     # Accessibility > Audio: background sounds volume 0
     defaults write com.apple.ComfortSounds relativeVolume -float 0
 
+    # Accessibility: Live Captions saved as off. With no saved value the app tries to save one,
+    # macOS refuses, and both restart each other every 10 seconds (macOS 26.7.3). Each start
+    # stops the microphone for 0.8 s in every app
+    defaults write com.apple.universalaccess systemTranscriptionEnabled -bool false
+
     # Network: Cloudflare DNS for the Wi-Fi service, which covers every Wi-Fi network
     networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001
     
