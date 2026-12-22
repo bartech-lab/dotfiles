@@ -22,6 +22,7 @@ cat > "$BIN/claude" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "${CLAUDE_CONFIG_DIR:-unset}" "$@" > "$HOME/claude-call"
 printf '%s\n' "${CLAUDE_CODE_OAUTH_TOKEN:-none}" > "$HOME/claude-token"
+printf '%s\n' "${CLAUDE_CODE_DISABLE_FILE_MENTIONS:-unset}" > "$HOME/claude-no-mentions"
 SH
 chmod +x "$BIN/claude"
 export PATH="$BIN:$PATH"
@@ -75,6 +76,7 @@ call=(); while IFS= read -r l; do call+=("$l"); done < "$HOME/claude-call"
 [[ ${call[0]} == "$P" ]] || fail "CLAUDE_CONFIG_DIR is ${call[0]}, want $P"
 [[ "${call[*]:1}" == "-c --model x" ]] || fail "args not passed through: ${call[*]:1}"
 [[ $(snapshot) == "$before" ]] || fail "a launch changed ~/.claude or ~/.claude.json"
+[[ $(<"$HOME/claude-no-mentions") == 1 ]] || fail "a message with @path would attach any file, past the folder hooks"
 
 for e in settings.json hooks; do
     [[ -L $P/$e && $(readlink "$P/$e") == "$B/$e" ]] || fail "$e is not linked to $B/$e"

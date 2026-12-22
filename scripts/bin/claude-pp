@@ -206,5 +206,8 @@ fi
 
 # This token belongs to the main account and outranks the profile's own login.
 unset CLAUDE_CODE_OAUTH_TOKEN
+# "@path" in a message attaches that file with no tool call, so no PreToolUse hook sees it. With this
+# set, Claude gets the path only and opens the file with its Read tool, which the hooks check.
+export CLAUDE_CODE_DISABLE_FILE_MENTIONS=1
 export CLAUDE_CONFIG_DIR="$profile"
 exec claude "$@"
