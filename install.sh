@@ -539,6 +539,7 @@ HEARTBEATCONF
         echo "  → /etc/modprobe.d/nvidia.conf (blacklist nouveau/nova_core, DRM modeset)"
         echo "  → /etc/opt/chrome/policies/recommended/plain.json (Google Chrome defaults)"
         echo "  → /etc/udev/rules.d/99-brio500.rules (Brio 500 keeps 30 fps in low light, never autosuspends)"
+        echo "  → /etc/xdg/reflector/reflector.conf (fastest package servers in Poland and Germany)"
     else
         echo ""
         echo "⚙️  Deploying system performance configs..."
@@ -546,8 +547,9 @@ HEARTBEATCONF
         sudo cp "$DOTFILES_DIR/linux/etc/modprobe.d/nvidia.conf" /etc/modprobe.d/
         sudo install -Dm644 "$DOTFILES_DIR/linux/etc/opt/chrome/policies/recommended/plain.json" /etc/opt/chrome/policies/recommended/plain.json
         sudo install -Dm644 "$DOTFILES_DIR/linux/etc/udev/rules.d/99-brio500.rules" /etc/udev/rules.d/99-brio500.rules
+        sudo install -Dm644 "$DOTFILES_DIR/linux/etc/xdg/reflector/reflector.conf" /etc/xdg/reflector/reflector.conf
         sudo sysctl --system >/dev/null 2>&1
-        echo "✓ System configs deployed (sysctl, modprobe, Chrome policies, udev)"
+        echo "✓ System configs deployed (sysctl, modprobe, Chrome policies, udev, reflector)"
     fi
 
     # --- GameMode config ---
