@@ -1,6 +1,6 @@
 # gaming-mode
 
-Linux only. Frees the GPU, RAM and disk for a game, then restores what it stopped.
+Linux only. Stops Docker, heavy timers and monitor apps for a game, then restores what it stopped.
 
 ## Use
 

@@ -569,8 +569,8 @@ def candidates(summary, meta):
         if when:
             out.append({'id': key, 'change': change, 'judged_by': judged, 'evidence': evidence})
 
-    add('game-mode', settings.get('game_mode_on') is False, 'Start the game from the desktop icon so game mode frees the graphics memory.',
-        'graphics memory warnings', f"only {((settings.get('vram_total_mib') or 0) - (settings.get('vram_used_mib_at_launch') or 0)) / 1024:.1f} GB free at launch")
+    add('game-mode', settings.get('game_mode_on') is False, 'Start the game from the desktop icon so game mode pauses background work.',
+        'stutters per 10 min', 'game mode was off at launch')
     # Left out: settings that cannot matter here (DXVK with the Vulkan renderer, cache housekeeping, fsync under ntsync).
     ignored = [n for n in settings.get('lutris_ignored_env') or []
                if not (n.startswith(('DXVK_', '__GL_SHADER_DISK_CACHE', 'VK_ICD')) or (n in ('WINEFSYNC', 'WINEESYNC') and process.get('sync') == 'ntsync'))]
