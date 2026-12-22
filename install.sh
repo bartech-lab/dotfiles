@@ -343,7 +343,8 @@ if [[ "$DOTFILES_OS" == macos && -f /Applications/Filen.app/Contents/Resources/a
     if [[ "$DRY_RUN" == true ]]; then
         echo "  → Would run filen-patches/setup.sh (LaunchAgent com.bartech.filen-fix-sync-retry)"
     else
-        bash "$DOTFILES_DIR/filen-patches/setup.sh"
+        bash "$DOTFILES_DIR/filen-patches/setup.sh" ||
+            echo "⚠️  the Filen patch agent was not set up; rerun: bash $DOTFILES_DIR/filen-patches/setup.sh" >&2
     fi
 fi
 
