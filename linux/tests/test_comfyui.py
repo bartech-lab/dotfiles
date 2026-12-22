@@ -19,6 +19,7 @@ if [ "$1" = status ]; then
     fi
 elif [ "$1" = on ]; then
     touch "$STATE"
+    exit "${ON_EXIT:-0}"
 elif [ "$1" = off ]; then
     rm -f "$STATE"
 fi
@@ -62,6 +63,13 @@ class ComfyuiLauncherTest(unittest.TestCase):
             self.assertTrue(self.state.exists())
 
     def test_game_mode_that_the_launcher_turned_on_is_turned_off_after_the_run(self):
+        result, calls = self.run_launcher()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([c.split(" --")[0] for c in calls], ["gaming status", "gaming on", "systemd-run", "gaming off"])
+        self.assertFalse(self.state.exists())
+
+    def test_it_starts_and_turns_game_mode_off_again_when_game_mode_could_not_stop_everything(self):
+        self.env["ON_EXIT"] = "1"
         result, calls = self.run_launcher()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([c.split(" --")[0] for c in calls], ["gaming status", "gaming on", "systemd-run", "gaming off"])
