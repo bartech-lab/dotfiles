@@ -88,6 +88,18 @@ TFG_API_KEY=k3 tfg --codex 12 || fail "tfg --codex 12 failed"
 TFG_API_KEY=k4 tfg --until 02:00 5 || fail "tfg --until 02:00 5 failed"
 [[ $(<"$TEST_ROOT/ran") == "k4|--until 02:00 5" ]] || fail "until time is passed through"
 
+# Over SSH on macOS the keychain is locked, so claude signs in with the cc-relay token.
+mkdir -p "$TEST_ROOT/sshhome"
+print -r -- 'export CC_RELAY_OAUTH_TOKEN="relay-token"' > "$TEST_ROOT/sshhome/.zshenv"
+login_token() {
+  HOME="$TEST_ROOT/sshhome" zsh -f -c 'OSTYPE=$1 SSH_CONNECTION=$2 CLAUDE_CODE_OAUTH_TOKEN=$3; source "$4"
+    print -r -- "$CLAUDE_CODE_OAUTH_TOKEN"' _ "$1" "$2" "$3" "$REPO_ROOT/zsh/zshenv.zsh"
+}
+[[ $(login_token darwin25.0 "1.2.3.4 5 6.7.8.9 22" "") == relay-token ]] || fail "an SSH shell on macOS gets the cc-relay token"
+[[ $(login_token darwin25.0 "" "") == "" ]] || fail "a desktop shell on macOS keeps the keychain login"
+[[ $(login_token linux-gnu "1.2.3.4 5 6.7.8.9 22" "") == "" ]] || fail "an SSH shell on Linux keeps the login file"
+[[ $(login_token darwin25.0 "1.2.3.4 5 6.7.8.9 22" own) == own ]] || fail "a token that is already set stays"
+
 source "$REPO_ROOT/zsh/functions/61-discord.zsh"
 
 HOME="$TEST_ROOT/dhome"

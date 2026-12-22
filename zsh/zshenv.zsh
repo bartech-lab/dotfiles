@@ -18,3 +18,11 @@ fi
 typeset -U path
 [[ -d "$HOME/.local/bin" ]] && path=("$HOME/.local/bin" $path)
 [[ -d /opt/homebrew/bin ]] && path=(/opt/homebrew/bin $path)
+
+# macOS over SSH: the login keychain is locked there, so `claude` said "Not logged in". Use the
+# one-year token of cc-relay (renew: `claude setup-token`, then `zshenv-key CC_RELAY_OAUTH_TOKEN`).
+# It is read from the file because ~/.zshenv sources this file before its own exports.
+if [[ $OSTYPE == darwin* && -n $SSH_CONNECTION && -z $CLAUDE_CODE_OAUTH_TOKEN ]]; then
+  export CLAUDE_CODE_OAUTH_TOKEN="$(sed -nE "s/^[[:space:]]*export[[:space:]]+CC_RELAY_OAUTH_TOKEN=['\"]?([^'\"[:space:]]+).*/\1/p" ~/.zshenv | tail -1)"
+  [[ -n $CLAUDE_CODE_OAUTH_TOKEN ]] || unset CLAUDE_CODE_OAUTH_TOKEN
+fi

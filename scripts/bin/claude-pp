@@ -204,5 +204,7 @@ if [[ $have_org != "$want_org" ]]; then
     exit 4
 fi
 
+# This token belongs to the main account and outranks the profile's own login.
+unset CLAUDE_CODE_OAUTH_TOKEN
 export CLAUDE_CONFIG_DIR="$profile"
 exec claude "$@"

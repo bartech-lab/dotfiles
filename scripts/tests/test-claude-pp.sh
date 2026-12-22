@@ -21,6 +21,7 @@ echo i > "$HOME/.claude/CLAUDE.md"
 cat > "$BIN/claude" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "${CLAUDE_CONFIG_DIR:-unset}" "$@" > "$HOME/claude-call"
+printf '%s\n' "${CLAUDE_CODE_OAUTH_TOKEN:-none}" > "$HOME/claude-token"
 SH
 chmod +x "$BIN/claude"
 export PATH="$BIN:$PATH"
@@ -160,6 +161,10 @@ rm -rf "$OUT"
 "$TOOL" --help
 call=(); while IFS= read -r l; do call+=("$l"); done < "$HOME/claude-call"
 [[ ${call[0]} == "$P" && ${call[1]} == --help ]] || fail "--help did not reach claude: ${call[*]}"
+
+# An SSH shell on macOS carries the main account's token, which outranks the team login.
+CLAUDE_CODE_OAUTH_TOKEN=main-token "$TOOL" -p x
+[[ $(<"$HOME/claude-token") == none ]] || fail "the main account's token reached the team session"
 
 # The session starts only while the team profile is logged in to the expected organisation.
 rm -f "$HOME/claude-call"
