@@ -1,20 +1,16 @@
 #!/bin/bash
-# Notify when Path of Building PoE2 issues 2905 or 2906, Playwright issues 43967 or 44960, the latest Playwright release on npm, ZapZap issue 1038, ZapZap pull request 1047 or the state of Wine merge request 8451 changes.
+# Notify when Path of Building PoE2 issues 2905 or 2906, Playwright issue 44960, the latest Playwright release on npm or the state of Wine merge request 8451 changes.
 # ValveSoftware/wine issue 339 (state and labels only) catches a fix that lands through another change or ships in Proton.
 # Wine !8451 (grow mapped file on commit) fixes the PoE2 shader cache under Proton (ValveSoftware/wine 339); added 2026-12-15, the user waits for its merge.
-# Mozilla bug 2090055 and D340360 were dropped on 2026-11-20 after the fix landed. A new Playwright release means: check whether it is 1.66, then run the casebook Firefox tests. Runs from a systemd user timer.
+# Mozilla bug 2090055 and D340360 were dropped on 2026-11-20 after the fix landed; Playwright issue 43967, ZapZap issue 1038 and ZapZap pull request 1047 on 2026-12-22, all closed. A new Playwright release means: check whether it fixes issue 44960. Runs from a systemd user timer.
 # Path of Building PoE2 issues 2905 (weapon-local ailment mods) and 2906 (Chaos Incarnate) were filed by the user on 2026-12-17; watch for replies.
 # Playwright issue 44960 (WebKit clicks miss while a Mac's screen is off, since 1.65) was filed by the user on 2026-12-22; watch for replies.
-# Comments and reviews by OWN_LOGIN (the user's own account) are not counted, so the user's own posts do not trigger a notification.
+# Comments by OWN_LOGIN (the user's own account) are not counted, so the user's own posts do not trigger a notification.
 # Health record in the state file: last_attempt, last_success, last_failure. Exits non-zero on failure.
 set -u
-issue=43967
 ops=${OPS_BIN:-$HOME/.agents/ops/bin/ops}
 state=${WATCH_STATE:-$HOME/.local/state/upstream-reports-watch}
 release_url=${RELEASE_API:-https://registry.npmjs.org/playwright/latest}
-issue_url=${ISSUE_API:-https://api.github.com/repos/microsoft/playwright/issues/$issue}
-zapzap_url=${ZAPZAP_API:-https://api.github.com/repos/rafatosta/zapzap/issues/1038}
-pr_url=${ZAPZAP_PR_API:-https://api.github.com/repos/rafatosta/zapzap/pulls/1047}
 wine_issue_url=${WINE_ISSUE_API:-https://api.github.com/repos/ValveSoftware/wine/issues/339}
 wine_url=${WINE_MR_API:-https://gitlab.winehq.org/api/v4/projects/wine%2Fwine/merge_requests/8451}
 pob_api=${POB_API:-https://api.github.com/repos/PathOfBuildingCommunity/PathOfBuilding-PoE2/issues}
@@ -30,46 +26,31 @@ fail() {
 }
 
 release_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$release_url") || fail "npm request failed"
-issue_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$issue_url") || fail "GitHub request failed"
-zapzap_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$zapzap_url") || fail "GitHub request failed (ZapZap)"
-pr_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$pr_url") || fail "GitHub request failed (ZapZap PR)"
 wine_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$wine_url") || fail "WineHQ GitLab request failed"
 wine_issue_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$wine_issue_url") || fail "GitHub request failed (wine issue)"
 pob1_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$pob_api/2905") || fail "GitHub request failed (PoB 2905)"
 pob2_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$pob_api/2906") || fail "GitHub request failed (PoB 2906)"
 webkit_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$webkit_url") || fail "GitHub request failed (Playwright 44960)"
-reviews_json=$(curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$pr_url/reviews") || fail "GitHub request failed (ZapZap PR reviews)"
 field() { python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$1" "$2"; }
 list() { curl -fsS -m 30 --retry 5 --retry-delay 15 --retry-all-errors "$1?per_page=100"; }
-issue_comments=$(list "$(field "$issue_json" comments_url)") || fail "GitHub request failed (comments)"
-zapzap_comments=$(list "$(field "$zapzap_json" comments_url)") || fail "GitHub request failed (ZapZap comments)"
-pr_comments=$(list "$(field "$pr_json" comments_url)") || fail "GitHub request failed (ZapZap PR comments)"
-pr_review_comments=$(list "$(field "$pr_json" review_comments_url)") || fail "GitHub request failed (ZapZap PR review comments)"
 pob1_comments=$(list "$(field "$pob1_json" comments_url)") || fail "GitHub request failed (PoB 2905 comments)"
 pob2_comments=$(list "$(field "$pob2_json" comments_url)") || fail "GitHub request failed (PoB 2906 comments)"
 webkit_comments=$(list "$(field "$webkit_json" comments_url)") || fail "GitHub request failed (Playwright 44960 comments)"
 now=$(python3 -I -c '
 import json, sys
 b = json.loads(sys.argv[1])
-i = json.loads(sys.argv[2])
-z = json.loads(sys.argv[4])
-p = json.loads(sys.argv[5])
-v = json.loads(sys.argv[6])
-own = sys.argv[7]
+own = sys.argv[2]
 def others(raw):
     return sum(1 for x in json.loads(raw) if x["user"]["login"] != own)
 print("playwright-release: {}".format(b["version"]))
-print("issue: {} comments={} labels={} assignees={}".format(i["state"], others(sys.argv[8]), ",".join(sorted(x["name"] for x in i["labels"])), ",".join(sorted(x["login"] for x in i["assignees"]))))
-print("zapzap: {} comments={} labels={} assignees={}".format(z["state"], others(sys.argv[9]), ",".join(sorted(x["name"] for x in z["labels"])), ",".join(sorted(x["login"] for x in z["assignees"]))))
-print("zapzap-pr: {} merged={} comments={} review_comments={} reviews={} labels={}".format(p["state"], p["merged"], others(sys.argv[10]), others(sys.argv[11]), ",".join(x["state"] for x in v if x["user"]["login"] != own), ",".join(sorted(x["name"] for x in p["labels"]))))
-w = json.loads(sys.argv[12])
+w = json.loads(sys.argv[3])
 print("wine-mr-8451: {} draft={}".format(w["state"], w["draft"]))
-wi = json.loads(sys.argv[13])
+wi = json.loads(sys.argv[4])
 print("wine-issue-339: {} labels={}".format(wi["state"], ",".join(sorted(x["name"] for x in wi["labels"]))))
-for n, j, c in (("pob-2905", sys.argv[14], sys.argv[15]), ("pob-2906", sys.argv[16], sys.argv[17]), ("playwright-44960", sys.argv[18], sys.argv[19])):
+for n, j, c in (("pob-2905", sys.argv[5], sys.argv[6]), ("pob-2906", sys.argv[7], sys.argv[8]), ("playwright-44960", sys.argv[9], sys.argv[10])):
     q = json.loads(j)
     print("{}: {} comments={} labels={} assignees={}".format(n, q["state"], others(c), ",".join(sorted(x["name"] for x in q["labels"])), ",".join(sorted(x["login"] for x in q["assignees"]))))
-' "$release_json" "$issue_json" "" "$zapzap_json" "$pr_json" "$reviews_json" "$own" "$issue_comments" "$zapzap_comments" "$pr_comments" "$pr_review_comments" "$wine_json" "$wine_issue_json" "$pob1_json" "$pob1_comments" "$pob2_json" "$pob2_comments" "$webkit_json" "$webkit_comments") || fail "unexpected response shape"
+' "$release_json" "$own" "$wine_json" "$wine_issue_json" "$pob1_json" "$pob1_comments" "$pob2_json" "$pob2_comments" "$webkit_json" "$webkit_comments") || fail "unexpected response shape"
 
 old=$(cat "$state/snapshot" 2>/dev/null || true)
 if [[ -n $old && $now != "$old" ]]; then
