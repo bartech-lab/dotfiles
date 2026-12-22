@@ -1004,6 +1004,28 @@ for script in apps chatgpt-import gemini-import; do
     config_symlinks "$DOTFILES_DIR/scripts/bin/$script" "$HOME/.local/bin/$script" "$script"
 done
 
+# Chromium with its debug port (macOS): Chromium reads no flags file there, so "Chromium CDP" in ~/Applications passes the port
+if [[ "$DOTFILES_OS" == macos && -d /Applications/Chromium.app ]]; then
+    config_symlinks "$DOTFILES_DIR/scripts/bin/chromium-cdp" "$HOME/.local/bin/chromium-cdp" "chromium-cdp"
+    CHROMIUM_CDP_APP="$HOME/Applications/Chromium CDP.app"
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  → Would build: $CHROMIUM_CDP_APP"
+    else
+        mkdir -p "$HOME/Applications"
+        rm -rf "$CHROMIUM_CDP_APP"
+        osacompile -o "$CHROMIUM_CDP_APP" -e 'do shell script "exec \"$HOME/.local/bin/chromium-cdp\""' 2>/dev/null
+        # Chromium's icon instead of the script one; the asset catalog would win over the icon file
+        cat /Applications/Chromium.app/Contents/Resources/app.icns > "$CHROMIUM_CDP_APP/Contents/Resources/applet.icns"
+        rm -f "$CHROMIUM_CDP_APP/Contents/Resources/Assets.car"
+        plutil -remove CFBundleIconName "$CHROMIUM_CDP_APP/Contents/Info.plist" 2>/dev/null || true
+        if codesign --force --sign - "$CHROMIUM_CDP_APP" 2>/dev/null; then
+            echo "✓ Built $CHROMIUM_CDP_APP"
+        else
+            echo "⚠️  $CHROMIUM_CDP_APP was built but not signed; rerun install.sh" >&2
+        fi
+    fi
+fi
+
 # ============================================================================
 # Linux-Specific Config Symlinks
 # ============================================================================
@@ -1012,7 +1034,7 @@ if [[ "$DOTFILES_OS" == linux ]]; then
     # Brave and Chrome GPU flags (one file each: only Chrome gets the WebGPU game flags)
     config_symlinks "$DOTFILES_DIR/linux/brave-flags.conf" "$HOME/.config/brave-flags.conf" "Brave flags"
     config_symlinks "$DOTFILES_DIR/linux/chrome-flags.conf" "$HOME/.config/chrome-flags.conf" "Chrome flags"
-    config_symlinks "$DOTFILES_DIR/linux/chromium-flags.conf" "$HOME/.config/chromium-flags.conf" "Chromium flags (CDP port 9222)"
+    config_symlinks "$DOTFILES_DIR/linux/chromium-flags.conf" "$HOME/.config/chromium-flags.conf" "Chromium flags (CDP port 9223)"
     config_symlinks "$DOTFILES_DIR/linux/spotify-flags.conf" "$HOME/.config/spotify-flags.conf" "Spotify flags"
 
     # Portal only starts once the session has WAYLAND_DISPLAY (else it picks gtk.portal and Dolphin aborts)

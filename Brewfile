@@ -124,6 +124,7 @@ cask "webcatalog"               # Web apps as desktop apps
 cask "whatsapp"                 # Messenger
 cask "tailscale-app"            # Mesh VPN: the SSH route between the machines (privmac has the standalone app; brew adopts or skips it)
 cask "telegram-desktop"         # Messenger (official Telegram Desktop, the same client as archpc)
+cask "ungoogled-chromium"       # Chromium with a debug port for live page inspection (scripts/bin/chromium-cdp)
 
 # ============================================================================
 # VS Code Extensions
