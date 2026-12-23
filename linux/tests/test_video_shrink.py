@@ -555,7 +555,6 @@ class DoneRecordTests(Fixtures):
 
 # ---------- 8: fix_meta.py ----------
 
-@unittest.skipUnless(LINUX and HAVE_FFMPEG, "video-shrink tests need Linux with ffmpeg/ffprobe")
 class FailedCheckTests(Fixtures):
     """Each check that gates the trash fires on a copy broken in its way, and the original stays.
 
@@ -614,6 +613,7 @@ class FailedCheckTests(Fixtures):
                 self.assertNotEqual(res.returncode, 0)
 
 
+@unittest.skipUnless(LINUX and HAVE_FFMPEG, "video-shrink tests need Linux with ffmpeg/ffprobe")
 class MacCheckDateTests(Base):
     """The creation date tag is pasted into an ssh command; a stub ssh/scp on PATH records what it gets."""
 
