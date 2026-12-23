@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the tracked browser settings into the browser's own preference files.
 
-    browser-prefs.py brave|chrome [--dry-run] [--user-data-dir DIR] [PREFS_JSON]
+    browser-prefs.py brave|chrome|chromium [--dry-run] [--user-data-dir DIR] [PREFS_JSON]
     browser-prefs.py brave|chrome --share-installed [--dry-run] [--user-data-dir DIR]
 
 PREFS_JSON (default config/<browser>/preferences.json) maps a file inside the
@@ -31,6 +31,7 @@ CONFIG_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "co
 BROWSERS = {  # name: (macOS folder under Application Support, Linux folder under ~/.config, display name)
     "brave": ("BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser", "Brave"),
     "chrome": ("Google/Chrome", "google-chrome", "Chrome"),
+    "chromium": ("Chromium", "chromium", "Chromium"),
 }
 WEB_STORE = "https://clients2.google.com/service/update2/crx"
 
@@ -122,7 +123,7 @@ def main(argv):
     share = "--share-installed" in argv
     args = [a for a in argv if a not in ("--dry-run", "--share-installed")]
     if not args or args[0] not in BROWSERS:
-        print("usage: browser-prefs.py brave|chrome [--share-installed] [--dry-run] [--user-data-dir DIR] [PREFS_JSON]",
+        print("usage: browser-prefs.py brave|chrome|chromium [--share-installed] [--dry-run] [--user-data-dir DIR] [PREFS_JSON]",
               file=sys.stderr)
         return 2
     browser = args.pop(0)

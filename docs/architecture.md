@@ -25,6 +25,7 @@ dotfiles/
 │   ├── bottom/bottom.toml
 │   ├── brave/preferences.json  # Brave settings and extensions, written by scripts/browser-prefs.py
 │   ├── chrome/preferences.json # Chrome extensions offered on macOS, same script
+│   ├── chromium/preferences.json # Chromium remote debugging (it asks before each connection), same script
 │   ├── curl/curlrc
 │   ├── gh/config.yml
 │   ├── ghostty/config

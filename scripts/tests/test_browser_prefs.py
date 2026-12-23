@@ -88,7 +88,7 @@ class BravePrefs(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.udd, "External Extensions", "a" * 32 + ".json")))
 
     def test_tracked_files_apply_cleanly(self):
-        for browser in ("brave", "chrome"):
+        for browser in ("brave", "chrome", "chromium"):
             with open(os.path.join(CONFIG, browser, "preferences.json")) as f:
                 tracked = json.load(f)
             r = self.run_script(tracked, "--dry-run")

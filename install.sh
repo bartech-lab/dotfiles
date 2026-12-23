@@ -989,9 +989,10 @@ if [[ "$DOTFILES_OS" == macos ]]; then
 fi
 
 # Browser settings from config/<browser>/preferences.json (Brave: new tab page, toolbar
-# buttons, privacy; both: extensions on macOS), written into the browser's own files,
-# so only while that browser is closed.
-for browser in brave chrome; do
+# buttons, privacy; Brave and Chrome: extensions on macOS; Chromium: remote debugging that
+# asks before each connection), written into the browser's own files, so only while that
+# browser is closed.
+for browser in brave chrome chromium; do
     if [[ "$DRY_RUN" == true ]]; then
         python3 "$DOTFILES_DIR/scripts/browser-prefs.py" "$browser" --dry-run || true
     else
@@ -1003,28 +1004,6 @@ done
 for script in apps chatgpt-import gemini-import; do
     config_symlinks "$DOTFILES_DIR/scripts/bin/$script" "$HOME/.local/bin/$script" "$script"
 done
-
-# Chromium with its debug port (macOS): Chromium reads no flags file there, so "Chromium CDP" in ~/Applications passes the port
-if [[ "$DOTFILES_OS" == macos && -d /Applications/Chromium.app ]]; then
-    config_symlinks "$DOTFILES_DIR/scripts/bin/chromium-cdp" "$HOME/.local/bin/chromium-cdp" "chromium-cdp"
-    CHROMIUM_CDP_APP="$HOME/Applications/Chromium CDP.app"
-    if [[ "$DRY_RUN" == true ]]; then
-        echo "  → Would build: $CHROMIUM_CDP_APP"
-    else
-        mkdir -p "$HOME/Applications"
-        rm -rf "$CHROMIUM_CDP_APP"
-        osacompile -o "$CHROMIUM_CDP_APP" -e 'do shell script "exec \"$HOME/.local/bin/chromium-cdp\""' 2>/dev/null
-        # Chromium's icon instead of the script one; the asset catalog would win over the icon file
-        cat /Applications/Chromium.app/Contents/Resources/app.icns > "$CHROMIUM_CDP_APP/Contents/Resources/applet.icns"
-        rm -f "$CHROMIUM_CDP_APP/Contents/Resources/Assets.car"
-        plutil -remove CFBundleIconName "$CHROMIUM_CDP_APP/Contents/Info.plist" 2>/dev/null || true
-        if codesign --force --sign - "$CHROMIUM_CDP_APP" 2>/dev/null; then
-            echo "✓ Built $CHROMIUM_CDP_APP"
-        else
-            echo "⚠️  $CHROMIUM_CDP_APP was built but not signed; rerun install.sh" >&2
-        fi
-    fi
-fi
 
 # ============================================================================
 # Linux-Specific Config Symlinks

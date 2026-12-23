@@ -725,7 +725,6 @@ See [dev.md](dev.md) for full documentation.
 | KDE | `62-kde.zsh` | KDE Plasma defaults (Linux only) |
 | **Scripts** | | |
 | Browser | `scripts/bin/cookies` | Browser cookie extraction (Node.js) |
-| Chromium with a debug port | `scripts/bin/chromium-cdp` | macOS: open Chromium with 127.0.0.1:9223 on (also `Chromium CDP` in `~/Applications`); restarts one that runs without it, tabs kept. Linux: `linux/chromium-flags.conf` |
 | GitLab stats | `scripts/bin/gitlab-stats` | GitLab merge request statistics |
 | Claude team account | `scripts/bin/claude-pp` | Claude Code on a second, client team account |
 
