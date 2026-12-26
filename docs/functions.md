@@ -148,6 +148,12 @@ GIT_AUTOSWITCH_OFF=1 git push   # push without switching
 - You are not already on the default branch (`origin/HEAD`, else develop → master → main)
 - There are no uncommitted tracked changes (untracked files don't block)
 
+**It is also a lock inside a Claude Code session.** A pushed tag can start a release, and
+`push.followTags` sends an annotated tag along with any push. So git shows the exact refs to
+`~/.agents/hooks/publish-gate.py` first (a `pre-push` hook for this one push, beside the
+repository's own), and a tag that starts a workflow waits for a yes. Without that file nothing
+changes.
+
 The wrapper uses three entry points, because one mechanism cannot cover every caller:
 
 - `~/.zshenv` defines a `git()` function, which covers every zsh shell.

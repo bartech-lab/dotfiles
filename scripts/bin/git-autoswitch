@@ -5,6 +5,11 @@
 # Disable for a single command:  GIT_AUTOSWITCH_OFF=1 git push
 # Decision log: ${GIT_AUTOSWITCH_LOG:-~/.cache/git-autoswitch.log}
 #
+# Inside a Claude Code session it is also a lock, as gh-account is: a pushed tag
+# can start a release, and push.followTags sends a tag along with any push. So git
+# asks the publish gate about the exact refs before it sends them. Only for
+# Claude's default account, whose shell commands go through that gate.
+#
 # Wired up by the git() function in ~/.config/zsh-git-autoswitch.zsh,
 # sourced from ~/.zshenv.
 set -euo pipefail
@@ -69,6 +74,13 @@ if [[ "$subcmd" == "push" ]]; then
       --dry-run|-n|-[!-]*n*) GIT_AUTOSWITCH_OFF=1; break ;;
     esac
   done
+fi
+
+gate="$HOME/.agents/hooks/publish-gate.py"
+claude_home=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+if [[ "$subcmd" == "push" && -n ${CLAUDECODE:-} && ${claude_home%/} == "$HOME/.claude" && -f $gate ]]; then
+  # A hook in the configuration runs beside the repository's own pre-push hook.
+  set -- -c hook.publish-gate.event=pre-push -c "hook.publish-gate.command=python3 '$gate' --push" "$@"
 fi
 
 if [[ "$subcmd" != "push" || -n "${GIT_AUTOSWITCH_OFF:-}" ]]; then
