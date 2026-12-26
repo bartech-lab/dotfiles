@@ -5,7 +5,7 @@ set -euo pipefail
 # git or of the outer session may reach a case below.
 # shellcheck disable=SC2046  # one variable name per word
 unset $(git rev-parse --local-env-vars) GIT_EXEC_PATH GIT_AUTOSWITCH_OFF \
-    CLAUDECODE CLAUDE_CONFIG_DIR GH_POST GH_POST_OK
+    CLAUDECODE CLAUDE_CONFIG_DIR ANTIGRAVITY_AGENT GH_POST GH_POST_OK
 
 TEST_ROOT=$(mktemp -d)
 trap 'rm -rf "$TEST_ROOT"' EXIT
@@ -208,6 +208,13 @@ for config in "" "$HOME/.claude" "$HOME/.claude/"; do
     expect_gate_once "default account as '$config'" "$line"
 done
 
+# Antigravity, whatever Claude's own variables say.
+for config in "" "$HOME/.claude-other"; do
+    run "$WT" ANTIGRAVITY_AGENT=1 CLAUDE_CONFIG_DIR="$config" FAKE_GATE_EXIT=3 git push origin feature/x
+    expect_nothing_sent "Antigravity, folder '$config'"
+    expect_gate_once "Antigravity, folder '$config'" "$line"
+done
+
 # A command that is no push gets no extra options.
 run "$WT" CLAUDECODE=1 git config --list --show-scope
 [[ "$rc" -eq 0 ]] || fail "git config in a session: exit code $rc"
@@ -294,5 +301,6 @@ free_push empty-CLAUDECODE CLAUDECODE=
 free_push another-account CLAUDECODE=1 CLAUDE_CONFIG_DIR="$HOME/.claude-other"
 rm "$GATE"
 free_push no-gate-file CLAUDECODE=1
+free_push no-gate-file-antigravity ANTIGRAVITY_AGENT=1
 
 echo "git-autoswitch test passed"

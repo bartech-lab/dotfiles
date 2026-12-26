@@ -113,7 +113,7 @@ rc=0
 (cd "$OUT" && FAKE_GH_EXIT=0 "$WRAPPER" pr list >/dev/null) || rc=$?
 [[ "$rc" -eq 0 ]] || fail "exit code: expected 0, got $rc"
 
-# Lock inside a Claude Code session: the publish gate judges each call. Fake gate: it writes
+# Lock inside an agent's session: the publish gate judges each call. Fake gate: it writes
 # down its arguments, reads stdin, prints a line, and refuses every call with the word "create".
 GATE="$HOME/.agents/hooks/publish-gate.py"
 GATE_LOG="$TEST_ROOT/gate.log"
@@ -137,7 +137,7 @@ expect_gate() {
     [[ "$got" == "$expected" ]] || fail "$label: the gate saw '$got', expected '$expected'"
 }
 
-unset CLAUDECODE CLAUDE_CONFIG_DIR
+unset CLAUDECODE CLAUDE_CONFIG_DIR ANTIGRAVITY_AGENT
 expect_cfg "outside a session" personal "$OUT" issue create
 expect_gate "outside a session" ""
 
@@ -171,7 +171,18 @@ for own in "$HOME/.claude" "$HOME/.claude/"; do
 done
 CLAUDE_CONFIG_DIR="$HOME/.claude-other" agent issue create >/dev/null || fail "another account: the call was refused"
 expect_gate "another account" ""
+
+# Antigravity has the lock too, whatever Claude's own variables say.
+antigravity() { (cd "$OUT" && ANTIGRAVITY_AGENT=1 "$WRAPPER" "$@" 2>/dev/null); }
+for other in "" "$HOME/.claude-other"; do
+    rc=0
+    got=$(CLAUDE_CONFIG_DIR=$other antigravity issue create) || rc=$?
+    [[ "$rc" -eq 3 && -z "$got" ]] || fail "refused post in Antigravity, folder '$other': exit code $rc, output '$got'"
+    expect_gate "Antigravity, folder '$other'" "['--gh', '--', 'issue', 'create']"
+done
+
 rm "$GATE"
 agent issue create >/dev/null || fail "machine without the gate: the call was refused"
+antigravity issue create >/dev/null || fail "Antigravity without the gate: the call was refused"
 
 echo "gh-account test passed"

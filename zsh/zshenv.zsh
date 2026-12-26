@@ -18,6 +18,9 @@ fi
 typeset -U path
 [[ -d "$HOME/.local/bin" ]] && path=("$HOME/.local/bin" $path)
 [[ -d /opt/homebrew/bin ]] && path=(/opt/homebrew/bin $path)
+# In an agent's session the git and gh wrappers come before them: a program that calls git or gh must
+# meet the publish gate there. Not for ssh commands and jobs, which get no switch of the branch.
+[[ -n $CLAUDECODE$ANTIGRAVITY_AGENT ]] && path=("$HOME/dotfiles/scripts/shims" $path)
 
 # macOS over SSH: the login keychain is locked there, so `claude` said "Not logged in". Use the
 # one-year token of cc-relay (renew: `claude setup-token`, then `zshenv-key CC_RELAY_OAUTH_TOKEN`).
