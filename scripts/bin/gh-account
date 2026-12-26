@@ -6,6 +6,11 @@
 #     kept local so organisation names stay out of this public repo).
 # Everything else uses the personal login. An explicit GH_CONFIG_DIR wins.
 # Wired up by scripts/shims/gh (PATH) and the gh() function in zsh/zshenv.zsh.
+#
+# Inside a Claude Code session it is also a lock: the publish gate sees only the
+# text of a command, so a program could post on GitHub without a question. Here
+# the gate judges the call itself and stops a post without the user's yes. Only
+# for Claude's default account, whose shell commands go through that gate.
 set -euo pipefail
 
 self=$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")
@@ -49,5 +54,11 @@ is_work() {
 
 if [[ -z ${GH_CONFIG_DIR:-} ]] && is_work "$@"; then
   export GH_CONFIG_DIR=$work_config
+fi
+
+gate="$HOME/.agents/hooks/publish-gate.py"
+claude_home=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+if [[ -n ${CLAUDECODE:-} && ${claude_home%/} == "$HOME/.claude" && -f $gate ]]; then
+  python3 "$gate" --gh -- "$@" </dev/null >&2 || exit 3
 fi
 exec "$real" "$@"

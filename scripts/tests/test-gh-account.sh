@@ -113,4 +113,65 @@ rc=0
 (cd "$OUT" && FAKE_GH_EXIT=0 "$WRAPPER" pr list >/dev/null) || rc=$?
 [[ "$rc" -eq 0 ]] || fail "exit code: expected 0, got $rc"
 
+# Lock inside a Claude Code session: the publish gate judges each call. Fake gate: it writes
+# down its arguments, reads stdin, prints a line, and refuses every call with the word "create".
+GATE="$HOME/.agents/hooks/publish-gate.py"
+GATE_LOG="$TEST_ROOT/gate.log"
+mkdir -p "${GATE%/*}"
+cat >"$GATE" <<GATE_PY
+import sys
+open("$GATE_LOG", "a").write(repr(sys.argv[1:]) + "\\n")
+sys.stdin.read()
+print("gate was here")
+if "crash" in sys.argv: raise RuntimeError("broken gate")
+if "create" in sys.argv: sys.exit("no yes for this post")
+GATE_PY
+
+# agent ARGS... -> stdout of the wrapper inside a session of the default account
+agent() { (cd "$OUT" && CLAUDECODE=1 "$WRAPPER" "$@" 2>"$TEST_ROOT/err"); }
+
+expect_gate() {
+    local label=$1 expected=$2 got=""
+    [[ -f "$GATE_LOG" ]] && got=$(cat "$GATE_LOG")
+    rm -f "$GATE_LOG"
+    [[ "$got" == "$expected" ]] || fail "$label: the gate saw '$got', expected '$expected'"
+}
+
+unset CLAUDECODE CLAUDE_CONFIG_DIR
+expect_cfg "outside a session" personal "$OUT" issue create
+expect_gate "outside a session" ""
+
+got=$(agent pr view "two  words" "")
+[[ "$got" == $'cfg=personal\narg=pr\narg=view\narg=two  words\narg=' ]] || fail "allowed call in a session: got $(printf '%q' "$got")"
+expect_gate "allowed call in a session" "['--gh', '--', 'pr', 'view', 'two  words', '']"
+
+rc=0
+got=$(agent issue create --title x) || rc=$?
+[[ "$rc" -eq 3 && -z "$got" ]] || fail "refused post: exit code $rc, output '$got'"
+grep -q "no yes for this post" "$TEST_ROOT/err" || fail "refused post: the reason is missing"
+rm -f "$GATE_LOG"
+
+rc=0
+got=$(agent pr crash) || rc=$?
+[[ "$rc" -eq 3 && -z "$got" ]] || fail "broken gate: exit code $rc, output '$got'"
+rm -f "$GATE_LOG"
+
+# The work account is locked too, and the text on stdin still reaches gh.
+rc=0
+got=$(cd "$HOME/Projects/work" && CLAUDECODE=1 "$WRAPPER" pr create 2>/dev/null) || rc=$?
+[[ "$rc" -eq 3 && -z "$got" ]] || fail "refused post in the work folder: exit code $rc, output '$got'"
+printf '#!/usr/bin/env bash\ncat\n' >"$TEST_ROOT/cat-gh" && chmod +x "$TEST_ROOT/cat-gh"
+got=$(printf 'body text' | GH_ACCOUNT_REAL_GH="$TEST_ROOT/cat-gh" agent api graphql --input -)
+[[ "$got" == "body text" ]] || fail "stdin did not reach gh: got '$got'"
+rm -f "$GATE_LOG"
+
+for own in "$HOME/.claude" "$HOME/.claude/"; do
+    CLAUDE_CONFIG_DIR=$own agent pr view >/dev/null
+    expect_gate "default account as $own" "['--gh', '--', 'pr', 'view']"
+done
+CLAUDE_CONFIG_DIR="$HOME/.claude-other" agent issue create >/dev/null || fail "another account: the call was refused"
+expect_gate "another account" ""
+rm "$GATE"
+agent issue create >/dev/null || fail "machine without the gate: the call was refused"
+
 echo "gh-account test passed"
