@@ -6,6 +6,7 @@ Every run points VS_MAC, VS_TRASH_DIR and XDG_CACHE_HOME at temp paths, so the r
 trash, the real cache and ~/Downloads are never touched.
 """
 
+import functools
 import hashlib
 import json
 import os
@@ -24,6 +25,7 @@ HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "bin" / "video-shrink"
 FIX_META = ROOT / "lib" / "video-shrink" / "fix_meta.py"
+HANG_LIMIT = 1500  # seconds; only for a hang. On a busy PC one conversion takes minutes at nice 19
 OLD_MTIME = 1_500_000_000  # whole seconds, so float and ns round-trips agree
 CREATIONDATE = "2023-07-08T09:10:11+0200"
 LENS = "iPhone 15 Pro back camera 6.765mm f/1.78"
@@ -242,32 +244,36 @@ class Base(unittest.TestCase):
     def run_vs(self, *args, apply=False):
         env = dict(os.environ, VS_MAC="none", VS_TRASH_DIR=str(self.trash), XDG_CACHE_HOME=str(self.cache))
         cmd = [str(SCRIPT)] + (["--apply"] if apply else []) + [str(a) for a in args]
-        return subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=300)
+        return subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=HANG_LIMIT)
 
 
 def out_of(res):
     return res.stdout + res.stderr
 
 
+@functools.cache
+def fixture_dir():
+    """Build the synthetic sources once per run: encoding them is a large part of this suite's CPU time."""
+    tmp = tempfile.TemporaryDirectory(prefix="vs-src-")
+    unittest.addModuleCleanup(tmp.cleanup)
+    s = Path(tmp.name)
+    make_clip(s / "plain.mov", vf=SDR_TAGS)
+    make_clip(s / "low.mp4", vf=SDR_TAGS, crf=45)
+    make_clip(s / "untagged.mov")
+    make_clip(s / "pq.mov", vf=PQ_TAGS, codec="prores_ks", pix_fmt="yuv422p10le", extra=["-profile:v", "1"])
+    make_clip(s / "hlg.mov", vf=HLG_TAGS, codec="prores_ks", pix_fmt="yuv422p10le", extra=["-profile:v", "1"])
+    make_apple_mov(s / "iphone.mov")
+    make_apple_mov(s / "iphone4k.mov", size="3840x160", seconds=1)
+    return s
+
+
 @unittest.skipUnless(LINUX and HAVE_FFMPEG, "video-shrink tests need Linux with ffmpeg/ffprobe")
 class Fixtures(Base):
-    """Cheap synthetic sources, built once and copied (mtime preserved) into each test's work dir."""
+    """Cheap synthetic sources, copied (mtime preserved) into each test's work dir. Never write to src."""
 
     @classmethod
     def setUpClass(cls):
-        cls._src_tmp = tempfile.TemporaryDirectory(prefix="vs-src-")
-        s = cls.src = Path(cls._src_tmp.name)
-        make_clip(s / "plain.mov", vf=SDR_TAGS)
-        make_clip(s / "low.mp4", vf=SDR_TAGS, crf=45)
-        make_clip(s / "untagged.mov")
-        make_clip(s / "pq.mov", vf=PQ_TAGS, codec="prores_ks", pix_fmt="yuv422p10le", extra=["-profile:v", "1"])
-        make_clip(s / "hlg.mov", vf=HLG_TAGS, codec="prores_ks", pix_fmt="yuv422p10le", extra=["-profile:v", "1"])
-        make_apple_mov(s / "iphone.mov")
-        make_apple_mov(s / "iphone4k.mov", size="3840x160", seconds=1)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._src_tmp.cleanup()
+        cls.src = fixture_dir()
 
     def stage(self, **names):
         """stage(plain='a.mov') copies fixture plain.mov to work/a.mov. Returns the paths."""
@@ -402,10 +408,10 @@ class ApplyTests(Fixtures):
         cls.src_size = {n: (cls.work / n).stat().st_size for n in cls.src_hash}
         env = dict(os.environ, VS_MAC="none", VS_TRASH_DIR=str(cls.trash), XDG_CACHE_HOME=str(cls.cache))
         cls.res = subprocess.run([str(SCRIPT), "--apply", str(cls.work)], capture_output=True,
-                                 text=True, env=env, timeout=600)
+                                 text=True, env=env, timeout=HANG_LIMIT)
         cls.after_first = snapshot(cls.work)
         cls.res2 = subprocess.run([str(SCRIPT), "--apply", str(cls.work)], capture_output=True,
-                                  text=True, env=env, timeout=600)
+                                  text=True, env=env, timeout=HANG_LIMIT)
         cls.after_second = snapshot(cls.work)
 
     def setUp(self):
@@ -604,7 +610,7 @@ class FailedCheckTests(Fixtures):
                 env = dict(os.environ, PATH=self.break_copy_with(ffmpeg_args), VS_MAC="none",
                            VS_TRASH_DIR=str(self.trash), XDG_CACHE_HOME=str(self.cache))
                 res = subprocess.run([str(SCRIPT), "--apply", str(src)], capture_output=True, text=True,
-                                     env=env, timeout=300)
+                                     env=env, timeout=HANG_LIMIT)
                 self.assertRegex(res.stdout, rf"(?m)^KEPT c{i}\.mov ")
                 self.assertIn("    " + fail + "\n", res.stdout)
                 self.assertEqual(sha(src), before)
@@ -629,7 +635,7 @@ class MacCheckDateTests(Base):
             stub.chmod(0o755)
         env = dict(os.environ, PATH=f"{stubs}:{os.environ['PATH']}", VS_MAC="stubmac",
                    VS_TRASH_DIR=str(self.trash), XDG_CACHE_HOME=str(self.cache))
-        subprocess.run([str(SCRIPT), "--apply", str(clip)], capture_output=True, text=True, env=env, timeout=300)
+        subprocess.run([str(SCRIPT), "--apply", str(clip)], capture_output=True, text=True, env=env, timeout=HANG_LIMIT)
         return [l for l in log.read_text().splitlines() if "vs-mac-check /tmp/vs-check.mp4" in l]
 
     def test_normal_creation_date_reaches_the_mac_check(self):

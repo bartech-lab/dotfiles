@@ -4,7 +4,7 @@ set -uo pipefail
 
 usage() {
   echo "Usage: dotfiles-test"
-  echo "Run every tracked test suite. TEST_TIMEOUT sets the per-suite limit (default 300 s)."
+  echo "Run every tracked test suite. TEST_TIMEOUT sets the per-suite limit (default 1800 s)."
 }
 case "${1-}" in
   "") ;;
@@ -18,7 +18,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 root="$(git -C "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" rev-parse --show-toplevel)" || exit 2
 cd "$root" || exit 2
 
-limit="${TEST_TIMEOUT:-300}"
+# Only for a hang: at nice 19 on a busy PC a healthy suite can take many times its normal time.
+limit="${TEST_TIMEOUT:-1800}"
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 failed=()
