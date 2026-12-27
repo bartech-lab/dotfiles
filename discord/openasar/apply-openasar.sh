@@ -214,7 +214,8 @@ if settings_path.exists():
 settings['openasar'] = {
     'setup': True,
     'autoupdate': False,
-    'quickstart': True,
+    # Quickstart opens Discord before a required update ends: it crashes and the update never installs.
+    'quickstart': False,
     'noTyping': True,
     'channelStatus': False,
     'multiInstance': False,
