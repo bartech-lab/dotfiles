@@ -16,6 +16,7 @@ echo x >> "$FAKE_SSH_TRIES"
 if [ "$(wc -l < "$FAKE_SSH_TRIES")" -le "${FAKE_SSH_DOWN:-0}" ]; then
   echo "ssh: connect to host mac port 22: Network is unreachable" >&2; exit 255
 fi
+if [ "$(wc -l < "$FAKE_SSH_TRIES")" -gt "${FAKE_SSH_UP_FOR:-99}" ]; then exit 255; fi
 script="${@: -1}"
 exec bash -c "${script//\\/usr\\/bin\\/log/$FAKE_LOG}"
 """
@@ -25,7 +26,13 @@ echo "$*" >> "$FAKE_LOG_ARGS"
 [ -n "$FAKE_LOG_LINES" ] && printf '%s\\n' "$FAKE_LOG_LINES"
 exit 0
 """
-FAKE_DEFAULTS = "#!/bin/bash\necho 0\n"
+# Each read of the ad identifier prints the next value of FAKE_ADIDS.
+FAKE_DEFAULTS = """#!/bin/bash
+echo x >> "$FAKE_ADID_READS"
+set -- $FAKE_ADIDS
+shift $(( $(wc -l < "$FAKE_ADID_READS") - 1 ))
+echo "$1"
+"""
 RECORD = "#!/bin/bash\necho \"$(basename \"$0\") $*\" >> \"$FAKE_CALLS\"\n"
 CLEAN_LINES = "2026-12-01 14:20:01 SubmitDiagInfo optIn: OUT\n2026-12-01 14:20:02 SubmitDiagInfo after 0 job(s)"
 
@@ -51,6 +58,7 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         self.env = {**os.environ, "HOME": str(base), "PATH": f"{base / 'bin'}:{os.environ['PATH']}",
                     "OPS": str(base / "ops"), "FAKE_LOG": str(base / "fakelog"), "FAKE_CALLS": str(self.calls),
                     "FAKE_SSH_TRIES": str(base / "ssh-tries.txt"), "PRIVMAC_SSH_RETRY_DELAY": "0",
+                    "PRIVMAC_ADID_RECHECK_DELAY": "0", "FAKE_ADID_READS": str(base / "adid-reads.txt"),
                     "FAKE_LOG_ARGS": str(base / "log-args.txt")}
         self.tries = base / "ssh-tries.txt"
         self.log_args = base / "log-args.txt"
@@ -65,8 +73,9 @@ class PrivmacTelemetryCheck(unittest.TestCase):
     def window(self):
         return self.log_args.read_text().split("--last ")[1].split()[0]
 
-    def run_check(self, mode="ok", lines="", ssh_down=0):
-        env = {**self.env, "FAKE_LOG_MODE": mode, "FAKE_LOG_LINES": lines, "FAKE_SSH_DOWN": str(ssh_down)}
+    def run_check(self, mode="ok", lines="", ssh_down=0, adids="0", ssh_up_for=99):
+        env = {**self.env, "FAKE_LOG_MODE": mode, "FAKE_LOG_LINES": lines, "FAKE_SSH_DOWN": str(ssh_down),
+               "FAKE_ADIDS": adids, "FAKE_SSH_UP_FOR": str(ssh_up_for)}
         r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         calls = self.calls.read_text() if self.calls.exists() else ""
         return r, calls
@@ -109,6 +118,21 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("SENT REPORTS", calls)
 
+    def test_ad_identifier_turned_off_again_by_privmac_is_ok(self):
+        r, calls = self.run_check(lines=CLEAN_LINES, adids="1 0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls, "job-status ok privmac-telemetry-check --max-age 50\n")
+
+    def test_ad_identifier_that_stays_on_is_failure(self):
+        r, calls = self.run_check(lines=CLEAN_LINES, adids="1 1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ops notify privmac telemetry check failed ad identifier SWITCHED BACK ON (1)", calls)
+
+    def test_privmac_gone_before_the_second_look_leaves_the_day_open(self):
+        # No record, so the next hourly run checks again.
+        r, calls = self.run_check(lines=CLEAN_LINES, adids="1 1", ssh_up_for=1)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls, "")
 
     def test_without_a_record_reads_one_day(self):
         self.run_check(lines=CLEAN_LINES)

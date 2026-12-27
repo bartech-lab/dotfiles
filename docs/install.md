@@ -245,7 +245,7 @@ The LaunchAgent `com.bartech.siri-suggestions-off` runs hourly. It adds every
 installed app to the Siri Suggestions & Privacy lists, so an app installed after
 `macos-defaults` also stops "Learn from this App" and "Show Siri Suggestions in App".
 On Linux, `privmac-telemetry-check.timer` checks privmac daily at 15:30 and
-notifies only when an upload went through or the identifier is on.
+notifies only when an upload went through or the identifier is still on after 6 minutes.
 
 ## Spotify settings
 
