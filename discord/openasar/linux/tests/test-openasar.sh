@@ -1,5 +1,5 @@
 #!/bin/bash
-# Black-box tests for openasar-patch and discord-check. curl is a PATH stub.
+# Black-box tests for openasar-patch and discord-check. curl and journalctl are PATH stubs.
 
 set -euo pipefail
 
@@ -41,6 +41,14 @@ if [[ -n "$out" ]]; then cat "$CURL_CONTENT_FILE" > "$out"; else cat "$CURL_CONT
 STUB
 chmod +x "$MOCK_BIN/curl"
 
+# Prints the newest line of JOURNAL_FILE that matches the -g pattern, like journalctl -r -n 1 -g.
+cat > "$MOCK_BIN/journalctl" <<'STUB'
+#!/bin/bash
+while [[ $# -gt 0 && "$1" != -g ]]; do shift; done
+grep -E -- "$2" "$JOURNAL_FILE" | tail -n 1 | grep .
+STUB
+chmod +x "$MOCK_BIN/journalctl"
+
 new_case() {
     rm -rf "$T"
     HOME_D="$T/home"
@@ -51,8 +59,10 @@ new_case() {
     CURL_LOG="$T/curl.log"
     CURL_CONTENT_FILE="$T/curl-content"
     CURL_FAIL_FLAG="$T/curl-fail"
+    JOURNAL_FILE="$T/journal"
     mkdir -p "$HOME_D" "$CFG" "$DATA" "$DISCORD"
     : > "$CURL_LOG"
+    : > "$JOURNAL_FILE"
     printf 'OpenAsar default download' > "$CURL_CONTENT_FILE"
 }
 
@@ -74,6 +84,7 @@ run_prog() {
     OUT=$(env -i HOME="$HOME_D" XDG_CONFIG_HOME="$CFG" XDG_DATA_HOME="$DATA" \
         PATH="$MOCK_BIN:/usr/bin:/bin" CURL_LOG="$CURL_LOG" \
         CURL_CONTENT_FILE="$CURL_CONTENT_FILE" CURL_FAIL_FLAG="$CURL_FAIL_FLAG" \
+        JOURNAL_FILE="$JOURNAL_FILE" \
         sh "$OPENASAR_DIR/$prog" "$@" 2>"$T/err") || RC=$?
     ERR=$(cat "$T/err")
 }
@@ -420,6 +431,35 @@ test_check_no_symlink_no_link_line() {
     assert_check_exit
 }
 
+test_check_quickstart() {
+    new_case
+    mkinstall 1.0.1 'OpenAsar build' with-core
+    printf '{\n  "openasar": {\n    "quickstart": false\n  }\n}\n' > "$DISCORD/settings.json"
+    run_prog discord-check
+    assert_lacks "$OUT" 'FAIL OpenAsar quickstart' "quickstart off"
+    assert_check_exit
+    printf '{"openasar":{"quickstart":true}}' > "$DISCORD/settings.json"
+    run_prog discord-check
+    assert_has "$OUT" 'FAIL OpenAsar quickstart is on' "quickstart on"
+    assert_eq "$RC" 1 "exit code"
+}
+
+test_check_last_start_crash() {
+    new_case
+    mkinstall 1.0.1 'OpenAsar build' with-core
+    local start='[OpenAsar > Init] OpenAsar nightly-5a44615'
+    local crash="Error: Cannot find module 'discord_desktop_core'"
+    printf '%s\n' "$start" "$crash" 'Require stack:' > "$JOURNAL_FILE"
+    run_prog discord-check
+    assert_has "$OUT" 'FAIL last start crashed' "crash after the last start"
+    assert_eq "$RC" 1 "exit code"
+    printf '%s\n' "$start" 'WARN [updater]' >> "$JOURNAL_FILE"
+    run_prog discord-check
+    assert_lacks "$OUT" 'FAIL last start' "a later good start clears the old crash"
+    assert_has "$OUT" 'ok   last start loaded its modules' "good start line"
+    assert_check_exit
+}
+
 tests=(
     test_watch_notifies_once_per_new_build
     test_watch_failures_keep_state
@@ -448,6 +488,8 @@ tests=(
     test_check_symlink_good
     test_check_symlink_stale
     test_check_no_symlink_no_link_line
+    test_check_quickstart
+    test_check_last_start_crash
 )
 for t in "${tests[@]}"; do
     "$t"

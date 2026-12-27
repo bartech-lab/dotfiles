@@ -100,4 +100,6 @@ When Discord does not start, run `discord-check`. It prints one `ok` or `FAIL` l
 - the `~/.config/discord/Discord` link points at the newest `app-*` directory (a stale link means a half-finished update);
 - `discord_desktop_core` exists for that version;
 - OpenAsar is applied;
+- OpenAsar quickstart is off. With it on, Discord opens before a required update ends, crashes, and never installs the update;
+- the last start in the user journal did not crash with `Cannot find module 'discord_desktop_core'`;
 - a monitor is connected. Without one, every Electron app hangs at startup on Wayland, stock Discord included.

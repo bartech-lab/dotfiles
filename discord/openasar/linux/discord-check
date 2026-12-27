@@ -34,6 +34,20 @@ else
     bad "OpenAsar not applied (run openasar-patch)"
 fi
 
+if grep -Eq '"quickstart": *true' "$dir/settings.json" 2>/dev/null; then
+    bad "OpenAsar quickstart is on; a required update then crashes every start (close Discord, set openasar.quickstart to false in $dir/settings.json)"
+else
+    ok "OpenAsar quickstart off"
+fi
+
+# The newest matching line decides: a start after the crash clears it.
+last=$(journalctl --user -t discord -r -n 1 -o cat --no-pager \
+    -g "> Init\]|Cannot find module 'discord_desktop_core'" 2>/dev/null)
+case $last in
+    *"Cannot find module"*) bad "last start crashed: discord_desktop_core not loaded (see journalctl --user -t discord)" ;;
+    *Init*) ok "last start loaded its modules" ;;
+esac
+
 if grep -qx connected /sys/class/drm/card*-*/status 2>/dev/null; then
     ok "monitor connected"
 else
