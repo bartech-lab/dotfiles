@@ -51,7 +51,6 @@ echo $$ >> "$PIDS"
 case "$GAMING_MODE" in
   fail) exit 3 ;;
   hold) touch "$STARTED"; while [[ ! -e "$RELEASE" ]]; do sleep 0.1; done ;;
-  term) sleep 3 & echo $! >> "$PIDS"; touch "$STARTED"; wait ;;
   bg) sleep 30 </dev/null >/dev/null 2>&1 & echo $! >> "$PIDS" ;;
 esac
 exit 0
@@ -92,6 +91,20 @@ wait_for_file() { # file, tries of 0.1 s
   return 1
 }
 
+gone() { # pid, tries of 0.1 s
+  local i
+  for ((i = 0; i < $2; i++)); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.1; done
+  return 1
+}
+
+# Somebody stands in line for the lock file: "-> FLOCK ... <device>:<inode> ..." in /proc/locks.
+wait_for_lock_queue() { # tries of 0.1 s
+  local i inode
+  inode=$(stat -c %i "$POE2_SESSION_LOCK")
+  for ((i = 0; i < $1; i++)); do grep -q -- "-> FLOCK .*:$inode " /proc/locks && return 0; sleep 0.1; done
+  return 1
+}
+
 EXPECT_OK() { echo "SWITCH GAMING:run -- $POE2_GAMELOG play RESTORE:$1"; }
 
 # --- 1. normal run, two different previous modes
@@ -114,17 +127,21 @@ GAMING_MODE=fail; export GAMING_MODE
 timeout 20 "$LAUNCHER" >/dev/null 2>&1
 check_eq "$(summary autohide)" "$(EXPECT_OK autohide)" "restore after failing gaming"
 
-# --- 3. SIGTERM while gaming runs: panel restored once the child returns
+# --- 3. SIGTERM while gaming runs: the launcher ends and restores the panel, gaming still runs
 reset_state
-GAMING_MODE=term; export GAMING_MODE
+GAMING_MODE=hold; export GAMING_MODE
 "$LAUNCHER" >/dev/null 2>&1 &
 lp=$!
 if wait_for_file "$STARTED" 50; then
   kill -TERM "$lp" 2>/dev/null
-  for ((i = 0; i < 80; i++)); do kill -0 "$lp" 2>/dev/null || break; sleep 0.1; done
-  if kill -0 "$lp" 2>/dev/null; then fail "launcher still alive 8 s after SIGTERM"; kill -KILL "$lp" 2>/dev/null; fi
+  gone "$lp" 80 || { fail "launcher still alive 8 s after SIGTERM"; kill -KILL "$lp" 2>/dev/null; }
   wait "$lp" 2>/dev/null
+  check_eq "$?" 143 "exit code after SIGTERM"
   check_eq "$(summary autohide)" "$(EXPECT_OK autohide)" "restore after SIGTERM"
+  held=$(tail -n 1 "$PIDS")
+  kill -0 "$held" 2>/dev/null || fail "gaming ended before the SIGTERM test was over"
+  touch "$RELEASE"
+  gone "$held" 80 || fail "gaming stub still alive 8 s after its release"
 else
   fail "gaming stub never started in SIGTERM test"
   kill -KILL "$lp" 2>/dev/null
@@ -164,7 +181,7 @@ if wait_for_file "$STARTED" 50; then
   rm -f "$STARTED"
   GAMING_MODE=ok POE2_SESSION_WAIT=10 timeout 20 "$LAUNCHER" >/dev/null 2>&1 &
   sp=$!
-  sleep 1
+  wait_for_lock_queue 50 || fail "click during shutdown does not wait for the old session"
   touch "$RELEASE"
   wait "$lp" 2>/dev/null
   wait "$sp" 2>/dev/null

@@ -583,8 +583,6 @@ for op in ops:
     elif k == 'rmproc':
         import shutil
         shutil.rmtree(os.path.join(proc, str(op[1])), ignore_errors=True)
-    elif k == 'sleep':
-        time.sleep(op[1])
     elif k in STEPS:
         STEPS[k](*op[1:])
     elif k == 'append':

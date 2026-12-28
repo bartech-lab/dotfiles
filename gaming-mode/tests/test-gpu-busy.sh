@@ -55,7 +55,12 @@ last_col() {
 mkdir -p "$ROOT/Comfy,UI"
 (cd "$ROOT/Comfy,UI" && exec sleep 300) &
 HOLDER=$!
-sleep 0.2
+# Until the exec, the process is still this shell in this folder.
+for _ in $(seq 300); do
+    [[ "$(readlink "/proc/$HOLDER/exe")" == */sleep ]] && break
+    sleep 0.1
+done
+[[ "$(readlink "/proc/$HOLDER/exe")" == */sleep ]] || fail 'the stand-in for ComfyUI did not start within 30 s'
 
 echo "== desktop only: small processes do not mark busy"
 run_logger "11,121 12,158 13,900"

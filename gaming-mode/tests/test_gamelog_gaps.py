@@ -45,7 +45,7 @@ class SecretsNeverRecorded(unittest.TestCase):
                           'saved_credential': planted(24), 'user_email': planted(25),
                           'account_name': planted(26), 'auto_login': planted(27)}
         cls.sim = base.Sim(cls.tmp, 'secrets', [
-            ['proc', 4242, {**cls.proc_ok, **cls.proc_secret}], ['sleep', 1.5], ['rmproc', 4242]])
+            ['proc', 4242, {**cls.proc_ok, **cls.proc_secret}], base.played(4242), ['rmproc', 4242]])
         r = cls.sim.root
         lutris = "name: Game\nsystem:\n  env:\n    ORDINARY_FLAG: 'ordinary-value'\n    GPU_MODE: 'fast'\n"
         lutris += ''.join(f"    {k}: '{v}'\n" for k, v in cls.lutris_secret.items())
@@ -203,21 +203,21 @@ class SessionNotification(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix='gamelog-notify.')
         cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
-        game = [['proc', 4242, dict(base.GAME_ENV)], ['sleep', 0.6]]
-        play = (base.L(START) + base.L(ZONE % (1, 1)) + loading())
+        game = [['proc', 4242, dict(base.GAME_ENV)]]
+        # In the area for 2 s: the log has whole seconds, and the frames cover the last 1.5 s. The lines come before
+        # the process, so that gamelog's first row, from which 'recorded' counts, never comes before the lines.
+        play = [['append', base.L(START) + base.L(ZONE % (1, 1)) + loading()], *game, ['recorded', 4242, 5, 2]]
         csv = ['csv', 'PathOfExile.exe_{TSFILE}.csv', base.csv_text(15)]
         cls.S = {
-            'clean': base.Sim(cls.tmp, 'clean', game + [['append', play], ['sleep', 1.8],
-                                                        csv, ['append', base.L(GRACEFUL)], ['rmproc', 4242]], full=True, nvidia='hang'),
-            'bad': base.Sim(cls.tmp, 'bad', game + [['append', play], ['sleep', 1.8], csv, ['rmproc', 4242]], full=True, nvidia='hang'),
-            'noarea': base.Sim(cls.tmp, 'noarea', game + [['append', base.L(START)], ['sleep', 1.2], csv,
+            'clean': base.Sim(cls.tmp, 'clean', play + [csv, ['append', base.L(GRACEFUL)], ['rmproc', 4242]],
+                              full=True, nvidia='hang'),
+            'bad': base.Sim(cls.tmp, 'bad', play + [csv, ['rmproc', 4242]], full=True, nvidia='hang'),
+            'noarea': base.Sim(cls.tmp, 'noarea', game + [['append', base.L(START)], base.played(4242), csv,
                                                           ['rmproc', 4242]], full=True, nvidia='hang'),
         }
         for s in cls.S.values():
             cls.addClassCleanup(s.kill_stubs)
-            s.start()
-        for s in cls.S.values():
-            s.finish()
+        base.run_all(cls.S.values())
 
     def one_note(self, key):
         s = self.S[key]
