@@ -60,28 +60,38 @@ got=$(tr '\0' '\n' < "$WRITES" | paste -d'|' - - - -)
 [[ $got == *"com.apple.dock|autohide|-bool|1"* ]] || fail "bool value: $got"
 [[ $got != *"tilesize"* ]] || fail "an unset key was exported: $got"
 
-# macos-dock: the result counts only once the restarted Dock has taken over the list.
-# This Dock keeps its state in $DOCK. After restart N it takes over the list, on the third look at
-# mod-count, and then shows as many apps as word N of `shows` says ("never": it takes nothing over).
+# macos-dock: the result counts only once a Dock has saved the list.
+# This Dock keeps its state in $DOCK. Word N of `shows` is what happens at restart N: a number is how many
+# apps the new Dock saves on the third look at mod-count, "quit2" is an old Dock that saves 2 apps while it
+# quits, "never" saves nothing. Until something is saved the Dock shows 2 apps.
 DOCK="$TEST_ROOT/dock"
 export DOCK
 mkdir "$DOCK"
 print -rl -- '#!/bin/sh' 'cat "$DOCK/pid"' > "$FAKEBIN/pgrep"
 print -rl -- '#!/bin/sh' 'echo "$*" >> "$DOCK/edits"' > "$FAKEBIN/dockutil"
-print -rl -- '#!/bin/sh' 'echo $(( $(cat "$DOCK/pid") + 1 )) > "$DOCK/pid"; echo 0 > "$DOCK/looks"' > "$FAKEBIN/killall"
-print -rl -- '#!/bin/sh' 'n=$(( $(cat "$DOCK/pid") - 100 )); set -- "$3" $(cat "$DOCK/shows"); key=$1; shift "$n"; show=$1' \
-  'if [ "$key" = mod-count ]; then' \
-  '  looks=$(( $(cat "$DOCK/looks") + 1 )); echo $looks > "$DOCK/looks"' \
-  '  if [ $looks -ge 3 ] && [ "$show" != never ]; then echo $(( 50 + n )); else echo $(( 49 + n )); fi; exit 0; fi' \
-  '[ "$(cat "$DOCK/looks")" -ge 3 ] || show=2' \
-  'i=0; while [ $i -lt $show ]; do echo "\"tile-type\" = x;"; i=$((i+1)); done' > "$FAKEBIN/defaults"
+cat > "$FAKEBIN/killall" <<'STUB'
+#!/bin/sh
+n=$(( $(cat "$DOCK/pid") - 99 )); echo $(( n + 100 )) > "$DOCK/pid"; echo 0 > "$DOCK/looks"
+what=$(cut -d' ' -f$n "$DOCK/shows"); echo "$what" > "$DOCK/what"; echo 2 > "$DOCK/apps"
+case $what in quit*) echo "${what#quit}" > "$DOCK/apps"; echo $(( $(cat "$DOCK/mod") + 1 )) > "$DOCK/mod" ;; esac
+STUB
+cat > "$FAKEBIN/defaults" <<'STUB'
+#!/bin/sh
+if [ "$3" = mod-count ]; then
+  looks=$(( $(cat "$DOCK/looks") + 1 )); echo $looks > "$DOCK/looks"; what=$(cat "$DOCK/what")
+  case $what in [0-9]*) [ $looks = 3 ] && { echo "$what" > "$DOCK/apps"; echo $(( $(cat "$DOCK/mod") + 1 )) > "$DOCK/mod"; } ;; esac
+  cat "$DOCK/mod"; exit 0
+fi
+i=0; while [ $i -lt "$(cat "$DOCK/apps")" ]; do echo '"tile-type" = x;'; i=$((i+1)); done
+STUB
 chmod +x "$FAKEBIN"/*
 rehash
 MACOS_DOCK_APPS=("$TEST_ROOT/a.app" "$TEST_ROOT/b.app" "$TEST_ROOT/c.app" "$TEST_ROOT/missing.app")
 mkdir "$TEST_ROOT"/{a,b,c}.app
-sleep() { SECONDS=$(( SECONDS + 1 )) }  # the 20 s limit passes at once
+sleep() { SECONDS=$(( SECONDS + 1 )); print x >> "$DOCK/sleeps" }  # the 20 s limit passes at once
 run_dock() {
-  print 100 > "$DOCK/pid"; print 0 > "$DOCK/looks"; print -r -- "$1" > "$DOCK/shows"; : > "$DOCK/edits"
+  print 100 > "$DOCK/pid"; print 0 > "$DOCK/looks"; print 50 > "$DOCK/mod"; print never > "$DOCK/what"
+  print 2 > "$DOCK/apps"; print -r -- "$1" > "$DOCK/shows"; : > "$DOCK/edits"; : > "$DOCK/sleeps"
   out=$(macos-dock 2>&1); dock_rc=$?
   restarts=$(( $(<"$DOCK/pid") - 100 ))
 }
@@ -90,6 +100,8 @@ run_dock "3 3"
 [[ $(grep -c -- --add "$DOCK/edits") == 3 && $out == *"not installed: missing"* ]] || fail "apps added: $(<"$DOCK/edits") $out"
 run_dock "2 3"
 [[ $dock_rc == 0 && $restarts == 2 && $out == *"Dock set"* ]] || fail "old list once: rc=$dock_rc restarts=$restarts $out"
+run_dock "quit2 3"
+[[ $dock_rc == 0 && $restarts == 2 && $(wc -l < "$DOCK/sleeps") -lt 10 ]] || fail "old Dock saved while quitting: rc=$dock_rc restarts=$restarts $out"
 run_dock "2 2"
 [[ $dock_rc == 1 && $out != *"Dock set"* && $out == *"2 apps instead of 3"* ]] || fail "old list twice: rc=$dock_rc $out"
 run_dock "never never"

@@ -668,17 +668,17 @@ macos-login-items() {
     echo "✅ Login items: $(osascript -e 'tell application "System Events" to get the name of every login item')"
 }
 
-# Restart the Dock and wait until it has taken over the pinned apps just written. Some seconds after
-# its start the new Dock saves a list that changed and raises mod-count; before that nothing is final.
+# Restart the Dock and wait until the list of pinned apps is final: mod-count rises when a Dock saves a
+# list. The new Dock does it about 4 s after its start. An old Dock that was itself just starting does
+# it while it quits, with its old list, and then the new one has nothing left to save.
 _macos_dock_restart() {
-    local old_pid=$(pgrep -x Dock) old_count
+    local old_pid=$(pgrep -x Dock) old_count=$(defaults read com.apple.dock mod-count 2>/dev/null)
     local deadline=$(( SECONDS + 20 ))
     killall Dock 2>/dev/null
     until [[ -n "$(pgrep -x Dock)" && "$(pgrep -x Dock)" != "$old_pid" ]]; do
         (( SECONDS < deadline )) || return 1
         sleep 0.1
     done
-    old_count=$(defaults read com.apple.dock mod-count 2>/dev/null)
     until [[ "$(defaults read com.apple.dock mod-count 2>/dev/null)" != "$old_count" ]]; do
         (( SECONDS < deadline )) || return 1
         sleep 0.1
