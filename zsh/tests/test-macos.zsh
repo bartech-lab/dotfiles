@@ -60,4 +60,40 @@ got=$(tr '\0' '\n' < "$WRITES" | paste -d'|' - - - -)
 [[ $got == *"com.apple.dock|autohide|-bool|1"* ]] || fail "bool value: $got"
 [[ $got != *"tilesize"* ]] || fail "an unset key was exported: $got"
 
+# macos-dock: the result counts only once the restarted Dock has taken over the list.
+# This Dock keeps its state in $DOCK. After restart N it takes over the list, on the third look at
+# mod-count, and then shows as many apps as word N of `shows` says ("never": it takes nothing over).
+DOCK="$TEST_ROOT/dock"
+export DOCK
+mkdir "$DOCK"
+print -rl -- '#!/bin/sh' 'cat "$DOCK/pid"' > "$FAKEBIN/pgrep"
+print -rl -- '#!/bin/sh' 'echo "$*" >> "$DOCK/edits"' > "$FAKEBIN/dockutil"
+print -rl -- '#!/bin/sh' 'echo $(( $(cat "$DOCK/pid") + 1 )) > "$DOCK/pid"; echo 0 > "$DOCK/looks"' > "$FAKEBIN/killall"
+print -rl -- '#!/bin/sh' 'n=$(( $(cat "$DOCK/pid") - 100 )); set -- "$3" $(cat "$DOCK/shows"); key=$1; shift "$n"; show=$1' \
+  'if [ "$key" = mod-count ]; then' \
+  '  looks=$(( $(cat "$DOCK/looks") + 1 )); echo $looks > "$DOCK/looks"' \
+  '  if [ $looks -ge 3 ] && [ "$show" != never ]; then echo $(( 50 + n )); else echo $(( 49 + n )); fi; exit 0; fi' \
+  '[ "$(cat "$DOCK/looks")" -ge 3 ] || show=2' \
+  'i=0; while [ $i -lt $show ]; do echo "\"tile-type\" = x;"; i=$((i+1)); done' > "$FAKEBIN/defaults"
+chmod +x "$FAKEBIN"/*
+rehash
+MACOS_DOCK_APPS=("$TEST_ROOT/a.app" "$TEST_ROOT/b.app" "$TEST_ROOT/c.app" "$TEST_ROOT/missing.app")
+mkdir "$TEST_ROOT"/{a,b,c}.app
+sleep() { SECONDS=$(( SECONDS + 1 )) }  # the 20 s limit passes at once
+run_dock() {
+  print 100 > "$DOCK/pid"; print 0 > "$DOCK/looks"; print -r -- "$1" > "$DOCK/shows"; : > "$DOCK/edits"
+  out=$(macos-dock 2>&1); dock_rc=$?
+  restarts=$(( $(<"$DOCK/pid") - 100 ))
+}
+run_dock "3 3"
+[[ $dock_rc == 0 && $restarts == 1 && $out == *"Dock set"* ]] || fail "right list: rc=$dock_rc restarts=$restarts $out"
+[[ $(grep -c -- --add "$DOCK/edits") == 3 && $out == *"not installed: missing"* ]] || fail "apps added: $(<"$DOCK/edits") $out"
+run_dock "2 3"
+[[ $dock_rc == 0 && $restarts == 2 && $out == *"Dock set"* ]] || fail "old list once: rc=$dock_rc restarts=$restarts $out"
+run_dock "2 2"
+[[ $dock_rc == 1 && $out != *"Dock set"* && $out == *"2 apps instead of 3"* ]] || fail "old list twice: rc=$dock_rc $out"
+run_dock "never never"
+[[ $dock_rc == 1 && $out != *"Dock set"* && $out == *"unknown number"* ]] || fail "Dock that takes nothing over: rc=$dock_rc $out"
+unfunction sleep
+
 print -- "PASS: macos tests"

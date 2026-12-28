@@ -668,13 +668,30 @@ macos-login-items() {
     echo "✅ Login items: $(osascript -e 'tell application "System Events" to get the name of every login item')"
 }
 
+# Restart the Dock and wait until it has taken over the pinned apps just written. Some seconds after
+# its start the new Dock saves a list that changed and raises mod-count; before that nothing is final.
+_macos_dock_restart() {
+    local old_pid=$(pgrep -x Dock) old_count
+    local deadline=$(( SECONDS + 20 ))
+    killall Dock 2>/dev/null
+    until [[ -n "$(pgrep -x Dock)" && "$(pgrep -x Dock)" != "$old_pid" ]]; do
+        (( SECONDS < deadline )) || return 1
+        sleep 0.1
+    done
+    old_count=$(defaults read com.apple.dock mod-count 2>/dev/null)
+    until [[ "$(defaults read com.apple.dock mod-count 2>/dev/null)" != "$old_count" ]]; do
+        (( SECONDS < deadline )) || return 1
+        sleep 0.1
+    done
+}
+
 # Replace the Dock with MACOS_DOCK_APPS. Missing apps are skipped and named.
 macos-dock() {
     if ! command -v dockutil >/dev/null 2>&1; then
         echo "dockutil missing: brew install dockutil" >&2
         return 1
     fi
-    local app attempt installed=()
+    local app attempt shown installed=()
     for app in "${MACOS_DOCK_APPS[@]}"; do
         if [[ -d "$app" ]]; then
             installed+=("$app")
@@ -682,19 +699,25 @@ macos-dock() {
             echo "  skipped, not installed: ${${app:t}%.app}"
         fi
     done
-    # A Dock that is still relaunching (macos-defaults restarts it just before) writes its
+    # A Dock that is still relaunching (macos-defaults restarts it just before) can write its
     # old list over these edits, so check the result and redo it once.
     for attempt in 1 2; do
-        sleep 2
         dockutil --remove all --no-restart >/dev/null
         for app in "${installed[@]}"; do
             dockutil --add "$app" --no-restart >/dev/null
         done
-        killall Dock 2>/dev/null || true
-        sleep 2
-        (( $(defaults read com.apple.dock persistent-apps | grep -c '"tile-type"') == ${#installed} )) && break
+        if ! _macos_dock_restart; then
+            shown="an unknown number of"
+            continue
+        fi
+        shown=$(defaults read com.apple.dock persistent-apps | grep -c '"tile-type"')
+        if [[ "$shown" == "${#installed}" ]]; then
+            echo "✅ Dock set from MACOS_DOCK_APPS"
+            return 0
+        fi
     done
-    echo "✅ Dock set from MACOS_DOCK_APPS"
+    echo "❌ Dock not set: it shows $shown apps instead of ${#installed}. Run macos-dock again." >&2
+    return 1
 }
 
 macos-debloat() {
