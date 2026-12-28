@@ -24,10 +24,11 @@
         }
     }
 
-    // multiple retries
-    [300, 600, 1000, 2000, 4000].forEach(function(ms) {
-        setTimeout(goLiked, ms);
-    });
+    // Look until the player is there. No limit: without the player the page is of no use.
+    (function lookForPlayer() {
+        goLiked();
+        if (!done) setTimeout(lookForPlayer, 300);
+    })();
 
     // intercept home navigation
     var origPush = history.pushState;
