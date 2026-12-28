@@ -108,7 +108,8 @@ class GuardTest(unittest.TestCase):
         exe = self.bin / "chromium"
         if not exe.exists():
             exe.symlink_to(os.path.realpath(sys.executable))
-        child_code = "import sys; a=bytearray(8<<20); [print('here', flush=True) for _ in sys.stdin]"
+        # When the parent dies, the child stays: only the guard may end it.
+        child_code = "import sys,time; a=bytearray(8<<20); [print('here', flush=True) for _ in sys.stdin]; time.sleep(60)"
         code = ("import subprocess,sys; P=subprocess.PIPE; "
                 "c=subprocess.Popen([%r,'-c',%r],executable=%r,stdin=P,stdout=P,text=True,bufsize=1); print(c.pid, flush=True); "
                 "[(c.stdin.write(line), print(c.stdout.readline(), end='', flush=True)) for line in sys.stdin]"
