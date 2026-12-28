@@ -201,7 +201,8 @@ def pick_game():
     processes, which are Wine binaries with the exe in their arguments and start first."""
     best, best_key = None, (0, -1)
     for pid in pids():
-        if not PROC_RE.search(read(PROC/str(pid)/'cmdline').replace('\0', ' ')):
+        cmdline = read(PROC/str(pid)/'cmdline').replace('\0', ' ')
+        if not PROC_RE.search(cmdline):
             continue
         comm = read(PROC/str(pid)/'comm').strip()
         try:
@@ -211,7 +212,11 @@ def pick_game():
         # Launch wrappers (lutris-wrapper, umu-run, python) carry the exe in
         # their arguments too; only Wine processes and the game itself count.
         named = bool(comm) and PROC_RE.pattern.startswith(comm[:8])
-        if not (named or exe.startswith('wine')):
+        if exe.startswith('wine'):
+            # The game soon calls its main thread "Main", and with it comm. The first .exe
+            # of a Wine command line stays: the game's own, or steam.exe of a helper.
+            named = named or bool(PROC_RE.search(cmdline.partition('.exe')[0] + '.exe'))
+        elif not named:
             continue
         rss = int((re.search(r'VmRSS:\s+(\d+)', read(PROC/str(pid)/'status')) or [0, 0])[1])
         if (1 + named, rss) > best_key:
@@ -223,16 +228,23 @@ def find_game():
     return pick_game()[0]
 
 
+def find_named_game():
+    """Pid of the game itself; a helper does not count."""
+    pid, named = pick_game()
+    return pid if named else None
+
+
 def launching():
     """True while a launcher for the game is still at work (Lutris, umu, a runtime download)."""
     return any(LAUNCHER_RE.search(read(PROC/str(pid)/'cmdline').replace('\0', ' ')) for pid in pids())
 
 
-def wait_for_game(seconds, patient=False):
-    """Pid of the game once it shows up. A patient wait goes on past seconds while a launcher runs."""
+def wait_for_game(seconds, patient=False, named=False):
+    """Pid of the game once it shows up. A patient wait goes on past seconds while a launcher runs.
+    A named one does not take a helper for the game."""
     begun = time.monotonic()
     while True:
-        pid = find_game()
+        pid = find_named_game() if named else find_game()
         waited = time.monotonic() - begun
         if pid or (waited >= seconds and not (patient and waited < START_WAIT_MAX and launching())):
             return pid
@@ -586,10 +598,10 @@ def record(launch_game):
         tick_start = time.monotonic()
         if not alive(pid):
             ended = time.time()    # the end, unless the game comes back
-            pid = wait_for_game(RESTART_WAIT)
+            pid = wait_for_game(RESTART_WAIT, named=named)    # a helper outlives the game by a second or two
             if not pid:
                 break
-            sampler.pid, named = pid, False
+            sampler.pid, checked = pid, sampler.n - 1
             meta['game_restarts'] = meta.get('game_restarts', 0) + 1
         if not named:    # a helper may have been found first; move to the real game when it appears
             better, named = pick_game()

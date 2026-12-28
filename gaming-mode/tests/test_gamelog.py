@@ -4,6 +4,7 @@ The tool directory comes from GAMELOG_TOOL_DIR (default: the parent of tests/).
 """
 import calendar
 import gzip
+import itertools
 import json
 import os
 import shutil
@@ -410,6 +411,10 @@ class FindGame(CapCase):
         if cmdline:
             (d / 'cmdline').write_bytes(cmd.replace('\\\\', '\\').encode() + b'\0--arg\0')
 
+    def helper(self, pid):
+        self.proc(pid, cmd='C:\\\\windows\\\\system32\\\\steam.exe C:\\\\Games\\\\PathOfExile.exe', comm='steam.exe', rss=900000,
+                  exe='/opt/wine/bin/wine64')
+
     def find(self, **extra):
         (self.root / 'proc').mkdir(exist_ok=True)
         return self.cap("out = c.find_game()", **extra)
@@ -447,17 +452,23 @@ class FindGame(CapCase):
         self.assertEqual(self.find(), 402)
 
     def test_game_preferred_over_wine_helper_even_with_larger_rss(self):
-        self.proc(100, comm='steam.exe', rss=900000, exe='/opt/wine/bin/wine64')  # Proton helper started first
+        self.helper(100)  # started first
         self.proc(200, rss=100)
         self.assertEqual(self.find(), 200)
 
     def test_game_preferred_over_helper_with_higher_pid(self):
         self.proc(100, rss=100)
-        self.proc(300, comm='steam.exe', rss=900000, exe='/opt/wine/bin/wine64')
+        self.helper(300)
         self.assertEqual(self.find(), 100)
 
+    def test_game_that_renamed_itself_preferred_over_helper(self):
+        # The game calls its main thread "Main" within 2 s; Wine leaves its command line as it was.
+        self.helper(100)
+        self.proc(200, comm='Main', rss=100, exe='/opt/wine/bin/wine64-preloader')
+        self.assertEqual(self.find(), 200)
+
     def test_helper_alone_is_returned_so_sampling_can_begin(self):
-        self.proc(100, comm='steam.exe', rss=900000, exe='/opt/wine/bin/wine64')
+        self.helper(100)
         self.assertEqual(self.find(), 100)
 
     def test_custom_regex(self):
@@ -1022,11 +1033,13 @@ class EndOfSession(CapCase):
     """gamelog looks for a game that is gone for 10 more seconds. Nobody played in them."""
     BEGUN = 1721000000
 
-    def play(self, *moves, late_error=0):
-        """Record a game that is there from second 0. A move is (second, from, to) below the root of the test."""
+    def play(self, *moves, first=4242, late_error=0):
+        """Record a session in which process `first` is there from second 0. A move is (second, from, to) below the root of the test."""
         game = ('PathOfExile.exe', ['C:\\Games\\PathOfExile.exe'])
-        write_proc(self.root, 4242, *game)
-        write_proc(self.root / 'later', 4343, *game)
+        helper = (HELPER['comm'], HELPER['cmd'], HELPER['exe'])
+        for pid, process in ((4100, helper), (4101, helper), (4242, game), (4343, game)):
+            write_proc(self.root if pid == first else self.root / 'later', pid, *process)
+        (self.root / 'later' / 'Main').write_text('Main\n')
         (self.root / 'bin').mkdir()
         stubs = dict.fromkeys(('nvidia-smi', 'ss', 'pacman', 'kreadconfig6', 'powerprofilesctl'), '#!/bin/bash\nexit 0\n')
         for name, text in {**stubs, 'journalctl': JOURNAL}.items():
@@ -1049,6 +1062,45 @@ class EndOfSession(CapCase):
         session, meta = self.play((20, 'proc/4242', 'gone'), (29, 'later/proc/4343', 'proc/4343'), (52, 'proc/4343', 'gone2'))
         self.assertEqual((meta['end'] - meta['game_start'], meta['game_restarts']), (52, 1))
         self.assertEqual({row.split(',')[1] for row in (session / 'sampler.csv').read_text().splitlines()[1:]}, {'4242', '4343'})
+
+    @staticmethod
+    def comes(second, pid):
+        return second, f'later/proc/{pid}', f'proc/{pid}'
+
+    @staticmethod
+    def goes(second, pid):
+        return second, f'proc/{pid}', f'gone-{pid}'
+
+    @staticmethod
+    def runs(session):
+        """[(pid, rows)] of sampler.csv in its order."""
+        pids = [int(row.split(',')[1]) for row in (session / 'sampler.csv').read_text().splitlines()[1:]]
+        return [(pid, len(list(rows))) for pid, rows in itertools.groupby(pids)]
+
+    def test_a_helper_that_outlives_the_game_is_no_restart(self):
+        # Like a real session: the helper starts first and ends last, and the game renames its main thread.
+        # The second helper outlives the wait of 10 s too, and what starts after that wait is another session.
+        for name, after in (('short', [self.goes(54, 4100)]),
+                            ('long', [self.comes(63, 4343), self.goes(80, 4343), self.goes(90, 4100)])):
+            with self.subTest(name):
+                self.root = Path(self.tmp) / name
+                session, meta = self.play(self.comes(3, 4242), (8, 'later/Main', 'proc/4242/comm'), self.goes(52, 4242),
+                                          *after, first=4100)
+                self.assertEqual((meta['end'] - meta['game_start'], meta.get('game_restarts', 0)), (52, 0))
+                self.assertEqual(self.runs(session), [(4100, 3), (4242, 49)])
+
+    def test_a_game_that_comes_back_after_its_helper_is_one_restart(self):
+        session, meta = self.play(self.goes(20, 4242), self.comes(22, 4100), self.comes(29, 4343), self.goes(52, 4343),
+                                  self.goes(54, 4100))
+        self.assertEqual((meta['end'] - meta['game_start'], meta.get('game_restarts', 0)), (52, 1))
+        self.assertEqual([pid for pid, _ in self.runs(session)], [4242, 4343])
+        self.assertEqual(meta['process']['pid'], 4343)    # the settings are those of the game that came back
+
+    def test_helpers_may_change_before_the_game_is_there(self):
+        session, meta = self.play(self.goes(5, 4100), self.comes(8, 4101), self.comes(19, 4242), self.goes(52, 4242),
+                                  self.goes(54, 4101), first=4100)
+        self.assertEqual(meta['end'] - meta['game_start'], 52)
+        self.assertEqual([pid for pid, _ in self.runs(session)], [4100, 4101, 4242])
 
     def test_a_driver_error_after_the_end_is_kept(self):
         session, _ = self.play((52, 'proc/4242', 'gone'), late_error=61)
@@ -1160,9 +1212,9 @@ class RecorderRobustness(unittest.TestCase):
         cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
         S = cls.S = {}
         play = lambda: [played(4242), ['rmproc', 4242]]
-        # R1: helper first, then the game; the helper ends first, or gamelog could go back to it
+        # R1: helper first, then the game; the helper ends last, as it does for real
         S['helper'] = Sim2(cls.tmp, 'helper', [['xproc', 4100, HELPER], seen(4100), ['xproc', 4242, GAME_PROC],
-                                               played(4242), ['rmproc', 4100], ['rmproc', 4242]])
+                                               played(4242), ['rmproc', 4242], ['paused', 'wait_for_game', 2], ['rmproc', 4100]])
         # R2a: launcher present, game after START_WAIT (0.3 s): each pause takes GAMELOG_INTERVAL, 0.1 s
         past_start_wait = ['paused', 'wait_for_game', 5]
         S['patient_lutris'] = Sim2(cls.tmp, 'pl', [past_start_wait, ['xproc', 4242, GAME_PROC],
