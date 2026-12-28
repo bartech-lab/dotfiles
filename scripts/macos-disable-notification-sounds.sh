@@ -200,17 +200,35 @@ func press(_ element: AXUIElement) -> AXError {
     AXUIElementPerformAction(element, kAXPressAction as CFString)
 }
 
+/// Looks every 0.1 s until the condition holds. False when it still does not hold after the limit.
+@discardableResult
+func waitUntil(_ limit: TimeInterval, _ condition: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(limit)
+    while !condition() {
+        if Date() >= end {
+            return false
+        }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    return true
+}
+
 func launchNotificationsPane() {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
     process.arguments = ["x-apple.systempreferences:com.apple.Notifications-Settings.extension"]
     try? process.run()
     process.waitUntilExit()
-    // Wait up to 15 s for the window: a fixed 2 s was sometimes too short.
-    for _ in 0..<30 where systemSettingsWindow() == nil {
-        Thread.sleep(forTimeInterval: 0.5)
+    // The window comes first, its title and the list of apps later. The list is complete when two looks
+    // in a row find the same number of apps. When System Settings stays on the page of one app, the
+    // limit passes and ensureOverview() goes back from there.
+    var seen = 0
+    waitUntil(15) {
+        guard let window = systemSettingsWindow(), isOverview(window) else { return false }
+        let count = overviewEntries(in: window).count
+        defer { seen = count }
+        return count > 0 && count == seen
     }
-    Thread.sleep(forTimeInterval: 1.0)
 }
 
 func systemSettingsWindow() -> AXUIElement? {
@@ -259,6 +277,7 @@ func overviewEntries(in window: AXUIElement) -> [Entry] {
     return labels.enumerated().map { Entry(label: $0.element, index: $0.offset) }
 }
 
+/// Opens the page of one app and waits until its checkbox is there. The caller reports a missing one.
 func pressOverviewEntry(at index: Int) throws -> String {
     guard let window = systemSettingsWindow() else {
         throw NSError(domain: "NotificationSounds", code: 4, userInfo: [NSLocalizedDescriptionKey: "System Settings window is not available"])
@@ -277,7 +296,12 @@ func pressOverviewEntry(at index: Int) throws -> String {
     let button = appButtons[index]
     let label = detail(of: button)
     _ = press(button)
-    Thread.sleep(forTimeInterval: 1.0)
+    waitUntil(10) {
+        guard let window = systemSettingsWindow(), !isOverview(window), let detailArea = detailScrollArea(in: window) else {
+            return false
+        }
+        return targetCheckbox(in: detailArea) != nil
+    }
     return label
 }
 
@@ -378,8 +402,15 @@ func process(entries: [Entry]) throws -> Counts {
         }
 
         _ = press(checkbox)
-        Thread.sleep(forTimeInterval: 0.5)
-        let after = value(of: checkbox)
+        // The page can be built anew after the click, so look for the checkbox again each time.
+        var after = before
+        waitUntil(5) {
+            guard let area = systemSettingsWindow().flatMap(detailScrollArea), let current = targetCheckbox(in: area) else {
+                return false
+            }
+            after = value(of: current)
+            return after == "0"
+        }
 
         if after == "0" {
             counts.changed += 1
@@ -423,6 +454,9 @@ do {
     }
 
     let entries = overviewEntries(in: window)
+    guard !entries.isEmpty else {
+        throw NSError(domain: "NotificationSounds", code: 7, userInfo: [NSLocalizedDescriptionKey: "System Settings showed no apps under Notifications"])
+    }
 
     if listOnly {
         print("Notification entries")
