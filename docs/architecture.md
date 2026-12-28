@@ -19,6 +19,7 @@ dotfiles/
 │       ├── aggressive-minimal.css          # Optional OpenAsar custom CSS
 │       ├── apply-openasar.sh              # Apply script for updates
 │       ├── recover-discord.sh             # Recovery script
+│       ├── tests/                         # Test of the recovery script, with stand-ins for Discord
 │       └── linux/                         # Opt-in auto-reapply watcher and discord-check (Linux)
 ├── config/                   # One directory per application config
 │   ├── aria2/aria2.conf

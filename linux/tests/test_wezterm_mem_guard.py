@@ -73,7 +73,9 @@ class GuardTest(unittest.TestCase):
             p.stdin.write("\n")
         except BrokenPipeError:
             self.fail(f"{p.args[0]} is gone")
-        self.assertEqual(p.stdout.readline(), "here\n", f"{p.args[0]} does not answer")
+        answered, _, _ = select.select([p.stdout], [], [], 10)
+        self.assertTrue(answered, f"{p.args[0]} does not answer within 10 s")
+        self.assertEqual(p.stdout.readline(), "here\n", f"{p.args[0]} is gone")
 
     def test_below_warn_kills_nothing(self):
         browser = self.spawn("chromium", "--headless=new")
