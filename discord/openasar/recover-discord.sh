@@ -78,7 +78,13 @@ fi
 if pgrep -f "$PGREP_PATTERN" &>/dev/null; then
   echo "Discord is running. Quitting..."
   pkill -f "$PGREP_PATTERN" 2>/dev/null || true
-  sleep 2
+  for _ in {1..75}; do
+    pgrep -f "$PGREP_PATTERN" &>/dev/null || break
+    sleep 0.2
+  done
+  if pgrep -f "$PGREP_PATTERN" &>/dev/null; then
+    fatal "Discord is still running after 15 s. Nothing was changed. Quit it, then run this again."
+  fi
 fi
 
 echo "===== Discord Recovery ====="
