@@ -482,8 +482,74 @@ MARKERS = ['MARKERCRED1', 'MARKERTOKEN2', 'MARKERAPIKEY3', 'MARKERACCT4', 'MARKE
            'MARKERHOME7', 'MARKERUSER8', 'MARKERMAILENV9', 'MARKERPASS10', 'MARKERMAILINI11', 'MARKERJUNK12',
            '203.0.113.7']
 
+# Steps with which both stand-in games wait for gamelog instead of guessing how long it takes.
+STEPS = r'''"""recorded PID ROWS SECONDS: sampler.csv has that many rows of PID, over at least that time.
+paused FUNCTION TIMES: gamelog paused that many times more inside FUNCTION of capture.py (sitecustomize.py reports them).
+Twice shows that it keeps looking.
+While a step waits, the file `waiting` says for what. It stays when gamelog ended first or the limit passed: Sim.finish fails."""
+import glob, os, shutil, sys, time
+E = os.environ
+LIMIT = 25
+PARENT = os.getppid()
+
+def wait_for(what, ready):
+    with open(E['WAITING'], 'w') as f:
+        f.write(what)
+    end = time.monotonic() + LIMIT
+    while not ready():
+        if time.monotonic() > end or os.getppid() != PARENT:
+            shutil.rmtree(E['GAMELOG_PROC'], ignore_errors=True)    # no game any more, so gamelog ends too
+            sys.exit(1)
+        time.sleep(0.02)
+    os.remove(E['WAITING'])
+
+def recorded(pid, rows, seconds):
+    def ready():
+        times = []
+        for path in glob.glob(os.path.join(E['GAMELOG_STATE'], 'sessions', '*', 'sampler.csv')):
+            with open(path) as f:
+                cells = [line.split(',') for line in f.read().split('\n')[1:-1]]
+            times += [float(c[0]) for c in cells if c[1] == str(pid)]
+        return len(times) >= rows and times[-1] - times[0] >= seconds
+    wait_for(f'{rows} rows of process {pid} over {seconds} s in sampler.csv', ready)
+
+def pauses(function):
+    try:
+        with open(E['PAUSES']) as f:
+            return f.read().split().count(function)
+    except FileNotFoundError:
+        return 0
+
+def paused(function, times):
+    before = pauses(function)
+    wait_for(f'{times} pauses of gamelog in {function}()', lambda: pauses(function) >= before + times)
+
+STEPS = {'recorded': recorded, 'paused': paused}
+'''
+PAUSE_REPORT = '''import os, sys, time
+real = time.sleep
+def sleep(seconds):
+    function = sys._getframe(1).f_code.co_name
+    if function in ('wait_for_game', 'wait_until_gone'):
+        with open(os.environ['PAUSES'], 'a') as f:
+            f.write(function + '\\n')
+    real(seconds)
+time.sleep = sleep
+'''
+
+
+def seen(pid):
+    return ['recorded', pid, 1, 0]
+
+
+def played(pid):
+    """Longer than GAMELOG_MIN_SECONDS, with enough rows for the settings of the process, which come with the second."""
+    return ['recorded', pid, 5, 1]
+
+
 FAKEGAME = '''#!/usr/bin/env python3
 import json, os, time
+from steps import STEPS
 E = os.environ
 ops = json.load(open(E['SCENARIO']))
 proc, log = E['GAMELOG_PROC'], E['GAMELOG_CLIENT_LOG']
@@ -519,6 +585,8 @@ for op in ops:
         shutil.rmtree(os.path.join(proc, str(op[1])), ignore_errors=True)
     elif k == 'sleep':
         time.sleep(op[1])
+    elif k in STEPS:
+        STEPS[k](*op[1:])
     elif k == 'append':
         put(log, op[1], 'a', nl='')
     elif k == 'truncate':
@@ -550,7 +618,7 @@ class Sim:
         self.name = name
         self.root = Path(base) / name
         r = self.root
-        for d in ('state', 'proc', 'sys', 'game', 'bin', 'home', 'lutris', 'xdg-run', 'xdg-state', 'xdg-config'):
+        for d in ('state', 'proc', 'sys', 'game', 'bin', 'lib', 'home', 'lutris', 'xdg-run', 'xdg-state', 'xdg-config'):
             (r / d).mkdir(parents=True)
         (r / 'game' / 'Client.txt').write_text(pre_log.replace('{TS}', time.strftime('%Y/%m/%d %H:%M:%S')))
         (r / 'game' / 'production_Config.ini').write_text(INI)
@@ -564,6 +632,8 @@ class Sim:
                 op.append(full)
         (r / 'scenario.json').write_text(json.dumps(ops))
         self.exe('fakegame.py', FAKEGAME)
+        (r / 'lib' / 'steps.py').write_text(STEPS)
+        (r / 'lib' / 'sitecustomize.py').write_text(PAUSE_REPORT)
         self.exe('bin/notify', '#!/bin/bash\nprintf \'%s\\x1f\' "$@" >> "$NOTIFY_LOG"\nprintf \'\\n\' >> "$NOTIFY_LOG"\n')
         self.exe('bin/nvidia-smi', f'''#!/bin/bash
 case "$*" in
@@ -597,7 +667,8 @@ esac
         r = self.root
         opts = dict(GAMELOG_NOTIFY=r / 'bin/notify', GAMELOG_LAUNCH=r / 'fakegame.py',
                     PATH=f'{r}/bin:{REAL_PATH}', SCENARIO=r / 'scenario.json', NOTIFY_LOG=r / 'notify.log',
-                    NV_PIDS=r / 'nvpids', NV_MODE=self.nvidia)
+                    NV_PIDS=r / 'nvpids', NV_MODE=self.nvidia,
+                    PYTHONPATH=r / 'lib', PAUSES=r / 'pauses', WAITING=r / 'waiting')
         opts.update(self.env_over)
         return base_env(r, **opts)
 
@@ -631,6 +702,10 @@ esac
 
     def finish(self):
         self.th.join()
+        waiting = self.root / 'waiting'
+        if waiting.exists():
+            raise AssertionError(f'{self.name}: the stand-in game waited in vain for {waiting.read_text()}; '
+                                 f'gamelog ended with {self.rc}: {self.err}')
 
     def sessions(self):
         d = self.root / 'state' / 'sessions'
@@ -667,6 +742,16 @@ esac
                     pass
 
 
+def run_all(sims):
+    """Run the scenarios side by side. All of them end before the first one that failed is reported."""
+    for s in sims:
+        s.start()
+    for s in sims:
+        s.th.join()
+    for s in sims:
+        s.finish()
+
+
 def tree_blobs(root):
     for dp, _, fs in os.walk(root):
         for f in fs:
@@ -700,51 +785,49 @@ class Sessions(unittest.TestCase):
              + L('Generating level 80 area "MapSpiderWoods" with seed 987654321') + chat
              + L('Connecting to instance server at 203.0.113.7:21360')
              + L('Something bad 12 at 345', 'CRIT') + L('Something bad 77 at 1', 'CRIT')],
-            ['sleep', 1.8], ['append', L('Connect time to instance server was 26ms') + L('Closing game gracefully')],
+            played(pid), ['append', L('Connect time to instance server was 26ms') + L('Closing game gracefully')],
             ['csv', 'PathOfExile.exe_{TSFILE}.csv', good],
             ['csv', 'PathOfExile.exe_{TSFILE}_summary.csv', 'SUMMARY\n'],
             ['rmproc', pid]], pre_log=pre, stale=True, full=True)
-        S['nvhang'] = Sim(cls.tmp, 'nvhang', game + [['sleep', 1.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]], nvidia='hang')
+        S['nvhang'] = Sim(cls.tmp, 'nvhang', game + [played(pid), ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]], nvidia='hang')
         started = [['append', L('[STARTUP] Game Start')]]
-        S['noframes_missing'] = Sim(cls.tmp, 'nfm', game + started + [['sleep', 1.5], ['rmproc', pid]])
-        S['noframes_zero'] = Sim(cls.tmp, 'nfz', game + started + [['sleep', 1.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(0)], ['rmproc', pid]])
+        S['noframes_missing'] = Sim(cls.tmp, 'nfm', game + started + [played(pid), ['rmproc', pid]])
+        S['noframes_zero'] = Sim(cls.tmp, 'nfz', game + started + [played(pid), ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(0)], ['rmproc', pid]])
         # MangoHud logged, but the player quit before a minimum session's worth of frames.
-        S['fewframes'] = Sim(cls.tmp, 'ff', game + started + [['sleep', 1.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(3)], ['rmproc', pid]])
+        S['fewframes'] = Sim(cls.tmp, 'ff', game + started + [played(pid), ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(3)], ['rmproc', pid]])
         # After a patch the game can sit for the whole session without ever logging its start.
         S['stuck'] = Sim(cls.tmp, 'stuck', game + [['append', L('Started patching (1 free bytes available)')],
-                                                   ['sleep', 1.5], ['rmproc', pid]])
-        S['short'] = Sim(cls.tmp, 'short', game + [['sleep', 1.2], ['rmproc', pid]], GAMELOG_MIN_SECONDS='5')
-        S['short_no_notifier'] = Sim(cls.tmp, 'short_no_notifier', game + [['sleep', 1.2], ['rmproc', pid]],
+                                                   played(pid), ['rmproc', pid]])
+        S['short'] = Sim(cls.tmp, 'short', game + [seen(pid), ['rmproc', pid]], GAMELOG_MIN_SECONDS='5')
+        S['short_no_notifier'] = Sim(cls.tmp, 'short_no_notifier', game + [seen(pid), ['rmproc', pid]],
                                      GAMELOG_MIN_SECONDS='5', GAMELOG_NOTIFY='/nonexistent/notify-command')
         S['nogame'] = Sim(cls.tmp, 'nogame', [], GAMELOG_START_WAIT='1', GAMELOG_LAUNCH='/bin/true')
         S['crash'] = Sim(cls.tmp, 'crash', game + [
             ['append', L('[STARTUP] Game Start')],
-            ['sleep', 1.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(15) + '240.1,4.1'], ['rmproc', pid]])
+            played(pid), ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(15) + '240.1,4.1'], ['rmproc', pid]])
         S['graceful_before_start'] = Sim(cls.tmp, 'gbs', game + [
             ['append', L('[STARTUP] Game Start') + L('Closing game gracefully') + L('[STARTUP] Game Start')],
-            ['sleep', 1.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]])
+            played(pid), ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]])
         S['truncate'] = Sim(cls.tmp, 'trunc', game + [
-            ['append', L('[STARTUP] Game Start')], ['sleep', 0.6],
+            ['append', L('[STARTUP] Game Start')], seen(pid),
             ['truncate', L('Generating level 80 area "AfterRot" with seed 1') + L('[STARTUP] Game Start')
              + L('Closing game gracefully')],
-            ['sleep', 1.2], ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]],
+            played(pid), ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]],
             pre_log=''.join(L('filler line number %d with padding padding padding' % i) for i in range(40)))
         S['replace'] = Sim(cls.tmp, 'repl', game + [
-            ['sleep', 0.5],
+            seen(pid),
             ['replace', L('Generating level 80 area "AfterReplace" with seed 1')
              + ''.join(L('filler %d with some more padding to grow the file' % i) for i in range(60))],
-            ['sleep', 1.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]],
+            played(pid), ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]],
             pre_log=L('Generating level 70 area "OldArea" with seed 1') + L('x'))
-        S['restart'] = Sim(cls.tmp, 'restart', [['proc', 4242, GAME_ENV], ['sleep', 0.8],
-                                                ['rmproc', 4242], ['sleep', 0.3], ['proc', 4343, GAME_ENV],
-                                                ['sleep', 0.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(10)], ['rmproc', 4343]])
-        S['nolaunch'] = Sim(cls.tmp, 'nolaunch', game + [['sleep', 1.8], ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]], launch=False)
+        S['restart'] = Sim(cls.tmp, 'restart', [['proc', 4242, GAME_ENV], seen(4242),
+                                                ['rmproc', 4242], ['paused', 'wait_for_game', 2], ['proc', 4343, GAME_ENV],
+                                                seen(4343), ['csv', 'PathOfExile.exe_{TSFILE}.csv', csv_text(10)], ['rmproc', 4343]],
+                           GAMELOG_RESTART_WAIT='2')
+        S['nolaunch'] = Sim(cls.tmp, 'nolaunch', game + [played(pid), ['csv', 'PathOfExile.exe_{TSFILE}.csv', good], ['rmproc', pid]], launch=False)
         for s in S.values():
             cls.addClassCleanup(s.kill_stubs)
-        for s in S.values():
-            s.start()
-        for s in S.values():
-            s.finish()
+        run_all(S.values())
 
     # ---- control scenario
     def test_ok_session_status_exit_and_no_alert(self):
@@ -905,6 +988,7 @@ class Sessions(unittest.TestCase):
 # ---------------------------------------------------------------- B6 helper, patient start, failure isolation, config, proton
 FAKE2 = r'''#!/usr/bin/env python3
 import json, os, shutil, time
+from steps import STEPS
 E = os.environ
 ops = json.load(open(E['SCENARIO']))
 proc = E['GAMELOG_PROC']
@@ -933,17 +1017,17 @@ for op in ops:
         put(os.path.join(d, 'comm'), comm + '\n')
     elif k == 'rmproc':
         shutil.rmtree(os.path.join(proc, str(op[1])), ignore_errors=True)
-    elif k == 'sleep':
-        time.sleep(op[1])
+    elif k in STEPS:
+        STEPS[k](*op[1:])
     elif k == 'mark':
         put(os.path.join(E['MARKDIR'], op[1]), repr(time.time()))
 '''
 
 HELPER = {'comm': 'steam.exe', 'exe': '/opt/wine/bin/wine64', 'rss': 900000,
           'cmd': ['C:\\windows\\system32\\steam.exe', 'C:\\Games\\PathOfExile.exe']}
-LAUNCHER_LUTRIS = {'comm': 'lutris-wrapper', 'exe': '/usr/bin/python3', 'rss': 1000,
+LAUNCHER_LUTRIS = {'comm': 'lutris-wrapper', 'exe': '/usr/bin/python3',
                    'cmd': ['lutris-wrapper: Path of Exile 2']}
-LAUNCHER_UMU = {'comm': 'umu-run', 'exe': '/usr/bin/python3', 'rss': 1000,
+LAUNCHER_UMU = {'comm': 'umu-run', 'exe': '/usr/bin/python3',
                 'cmd': ['umu-run', 'C:\\Games\\PathOfExile.exe']}
 GAME_PROC = {'env': GAME_ENV, 'rss': 100000}
 CONFIG_INI = ('[DISPLAY]\nrenderer_type=Vulkan\nvsync=Off\nlogin_token=MARKDISPTOKEN\n'
@@ -989,12 +1073,14 @@ class Sim2(Sim):
         self.elapsed = self.t_end - t0
 
 
-def write_proc(root, pid, comm, cmd):
+def write_proc(root, pid, comm, cmd, exe=None):
     d = Path(root) / 'proc' / str(pid)
     d.mkdir(parents=True)
     (d / 'comm').write_text(comm + '\n')
     (d / 'cmdline').write_bytes('\0'.join(cmd).encode() + b'\0')
     (d / 'stat').write_text(f'{pid} ({comm}) S 1 1 1 0\n')
+    if exe:
+        (d / 'exe').symlink_to(exe)
 
 
 class RecorderRobustness(unittest.TestCase):
@@ -1003,28 +1089,32 @@ class RecorderRobustness(unittest.TestCase):
         cls.tmp = tempfile.mkdtemp(prefix='gamelog-sim2.')
         cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
         S = cls.S = {}
-        play = lambda: [['sleep', 1.5], ['rmproc', 4242]]
-        # R1: helper first, game 0.3 s later, both end together
-        S['helper'] = Sim2(cls.tmp, 'helper', [['xproc', 4100, HELPER], ['sleep', 0.3], ['xproc', 4242, GAME_PROC],
-                                               ['sleep', 1.5], ['rmproc', 4242], ['rmproc', 4100]])
-        # R2a: launcher present, game after 1.2 s, START_WAIT 0.3
-        S['patient_lutris'] = Sim2(cls.tmp, 'pl', [['xproc', 900, LAUNCHER_LUTRIS], ['sleep', 1.2], ['xproc', 4242, GAME_PROC],
-                                                   ['sleep', 1.5], ['rmproc', 4242], ['rmproc', 900]], GAMELOG_START_WAIT='0.3')
-        S['patient_umu'] = Sim2(cls.tmp, 'pu', [['xproc', 900, LAUNCHER_UMU], ['sleep', 1.2], ['xproc', 4242, GAME_PROC],
-                                                ['sleep', 1.5], ['rmproc', 4242], ['rmproc', 900]], GAMELOG_START_WAIT='0.3')
-        # R2b: same timing, no launcher
-        S['impatient'] = Sim2(cls.tmp, 'imp', [['sleep', 1.2], ['xproc', 4242, GAME_PROC]] + play(), GAMELOG_START_WAIT='0.3')
+        play = lambda: [played(4242), ['rmproc', 4242]]
+        # R1: helper first, then the game; the helper ends first, or gamelog could go back to it
+        S['helper'] = Sim2(cls.tmp, 'helper', [['xproc', 4100, HELPER], seen(4100), ['xproc', 4242, GAME_PROC],
+                                               played(4242), ['rmproc', 4100], ['rmproc', 4242]])
+        # R2a: launcher present, game after START_WAIT (0.3 s): each pause takes GAMELOG_INTERVAL, 0.1 s
+        past_start_wait = ['paused', 'wait_for_game', 5]
+        S['patient_lutris'] = Sim2(cls.tmp, 'pl', [past_start_wait, ['xproc', 4242, GAME_PROC],
+                                                   played(4242), ['rmproc', 4242], ['rmproc', 900]], GAMELOG_START_WAIT='0.3')
+        S['patient_umu'] = Sim2(cls.tmp, 'pu', [past_start_wait, ['xproc', 4242, GAME_PROC],
+                                                played(4242), ['rmproc', 4242], ['rmproc', 900]], GAMELOG_START_WAIT='0.3')
+        # R2b: no launcher and no game
+        S['impatient'] = Sim2(cls.tmp, 'imp', [], GAMELOG_LAUNCH='/bin/true', GAMELOG_START_WAIT='0.3', GAMELOG_START_WAIT_MAX='15')
         # R2c: a launcher that never produces a game
         S['forever'] = Sim2(cls.tmp, 'forever', [], timeout=8, GAMELOG_LAUNCH='/bin/true',
                             GAMELOG_START_WAIT='0.2', GAMELOG_START_WAIT_MAX='0.8')
         write_proc(S['forever'].root, 777, 'lutris-wrapper', ['lutris-wrapper: Path of Exile 2'])
         # R6: play launches and waits behind a slow launcher, records nothing
-        S['play'] = Sim2(cls.tmp, 'play', [['xproc', 900, LAUNCHER_LUTRIS], ['sleep', 1.2], ['xproc', 4242, GAME_PROC],
-                                           ['sleep', 1.0], ['rmproc', 4242], ['mark', 'removed'], ['rmproc', 900]],
+        S['play'] = Sim2(cls.tmp, 'play', [past_start_wait, ['xproc', 4242, GAME_PROC],
+                                           ['paused', 'wait_until_gone', 2], ['mark', 'closing'], ['rmproc', 4242], ['rmproc', 900]],
                          args=('play',), GAMELOG_START_WAIT='0.3')
+        # The launcher is there before gamelog looks for the first time, or gamelog could give up before it comes.
+        for key, launcher in (('patient_lutris', LAUNCHER_LUTRIS), ('patient_umu', LAUNCHER_UMU), ('play', LAUNCHER_LUTRIS)):
+            write_proc(S[key].root, 900, launcher['comm'], launcher['cmd'], launcher['exe'])
         # R3: the session directory cannot be created
-        S['fail'] = Sim2(cls.tmp, 'fail', [['mark', 'launched'], ['xproc', 4242, GAME_PROC], ['sleep', 1.0],
-                                           ['rmproc', 4242], ['mark', 'removed']])
+        S['fail'] = Sim2(cls.tmp, 'fail', [['mark', 'launched'], ['xproc', 4242, GAME_PROC],
+                                           ['paused', 'wait_until_gone', 2], ['mark', 'closing'], ['rmproc', 4242]])
         shutil.rmtree(S['fail'].root / 'state')
         (S['fail'].root / 'state').mkdir()
         (S['fail'].root / 'state' / 'sessions').write_text('i am a file\n')
@@ -1044,10 +1134,7 @@ class RecorderRobustness(unittest.TestCase):
                                                                'maps': maps, 'rss': 100000}]] + play())
         for s in S.values():
             cls.addClassCleanup(s.kill_stubs)
-        for s in S.values():
-            s.start()
-        for s in S.values():
-            s.finish()
+        run_all(S.values())
 
     # ---- R1
     def test_helper_first_then_game_is_one_session_following_the_game_pid(self):
@@ -1075,7 +1162,7 @@ class RecorderRobustness(unittest.TestCase):
         s = self.S['impatient']
         self.assertEqual(s.rc, 1, s.err)
         self.assertEqual(s.meta()['status'], 'no-game')
-        self.assertLess(s.elapsed, 1.1)  # the game only appears at 1.2 s
+        self.assertLess(s.elapsed, 10)  # not at START_WAIT_MAX (15 s)
         self.assertGreaterEqual(s.elapsed, 0.25)
 
     def test_endless_launcher_is_bounded_by_start_wait_max(self):
@@ -1089,20 +1176,20 @@ class RecorderRobustness(unittest.TestCase):
     def test_recording_failure_does_not_end_the_process_before_the_game_ends(self):
         s = self.S['fail']
         self.assertIsNotNone(s.mark('launched'), 'the launch stub never ran')
-        removed = s.mark('removed')
-        self.assertIsNotNone(removed, 'the game never ended')
+        closing = s.mark('closing')
+        self.assertIsNotNone(closing, 'the game never ended')
         self.assertEqual(s.rc, 1, s.err)
-        self.assertGreaterEqual(s.t_end, removed - 0.05, 'gamelog exited while the game was still running')
+        self.assertGreaterEqual(s.t_end, closing, 'gamelog exited while the game was still running')
         failed = [n for n in s.prio4() if any('Recording failed' in a for a in n)]
         self.assertEqual(len(failed), 1, s.notes())
 
     # ---- R6
     def test_play_waits_for_the_game_to_exit_and_records_nothing(self):
         s = self.S['play']
-        removed = s.mark('removed')
-        self.assertIsNotNone(removed, 'the game never ended')
+        closing = s.mark('closing')
+        self.assertIsNotNone(closing, 'the game never ended')
         self.assertEqual(s.rc, 0, s.err)
-        self.assertGreaterEqual(s.t_end, removed - 0.05, 'gamelog exited while the game was still running')
+        self.assertGreaterEqual(s.t_end, closing, 'gamelog exited while the game was still running')
         self.assertEqual(s.sessions(), [])
 
     # ---- R4
