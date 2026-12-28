@@ -983,6 +983,78 @@ class Sessions(unittest.TestCase):
         self.assertIn(str(s.session()), s.out)
 
 
+# ---------------------------------------------------------------- the end of a session, on a scripted clock
+SCRIPTED = """
+import time as real
+class Clock:
+    # The time module of capture.py. Each pause moves the clock on; the game comes and goes at set seconds of play.
+    def __init__(self, moves):
+        self.begun = self.now = 1721000000.0
+        self.moves = moves
+    def __getattr__(self, name):
+        return getattr(real, name)
+    def time(self):
+        return self.now
+    monotonic = time
+    def sleep(self, seconds):
+        self.now += seconds
+        played = self.now - self.begun
+        assert played < 200, 'gamelog does not see that the game is gone'
+        while self.moves and self.moves[0][0] <= played:
+            _, source, target = self.moves.pop(0)
+            os.rename(source, target)
+c.time = Clock(json.loads(os.environ['MOVES']))
+session = c.record(False)
+out = {'session': str(session), 'sessions': len(list(c.SESSIONS.iterdir()))}
+"""
+# One driver error, logged at LATE_ERROR. Like the real one it shows only what lies between --since and --until.
+JOURNAL = r"""#!/bin/bash
+while (($#)); do
+  case $1 in --since) since=${2#@};; --until) until=${2#@};; esac
+  shift
+done
+((since <= LATE_ERROR && LATE_ERROR <= until)) && echo 'NVRM: Xid (PCI:0000:01:00): 79, GPU has fallen off the bus.'
+exit 0
+"""
+
+
+class EndOfSession(CapCase):
+    """gamelog looks for a game that is gone for 10 more seconds. Nobody played in them."""
+    BEGUN = 1721000000
+
+    def play(self, *moves, late_error=0):
+        """Record a game that is there from second 0. A move is (second, from, to) below the root of the test."""
+        game = ('PathOfExile.exe', ['C:\\Games\\PathOfExile.exe'])
+        write_proc(self.root, 4242, *game)
+        write_proc(self.root / 'later', 4343, *game)
+        (self.root / 'bin').mkdir()
+        stubs = dict.fromkeys(('nvidia-smi', 'ss', 'pacman', 'kreadconfig6', 'powerprofilesctl'), '#!/bin/bash\nexit 0\n')
+        for name, text in {**stubs, 'journalctl': JOURNAL}.items():
+            (self.root / 'bin' / name).write_text(text)
+            (self.root / 'bin' / name).chmod(0o755)
+        out = self.cap(SCRIPTED, MOVES=json.dumps(moves), LATE_ERROR=self.BEGUN + late_error, PATH=f'{self.root}/bin:{REAL_PATH}',
+                       GAMELOG_INTERVAL='1', GAMELOG_RESTART_WAIT='10', GAMELOG_MIN_SECONDS='60')
+        self.assertEqual(out['sessions'], 1)
+        session = Path(out['session'])
+        return session, json.loads((session / 'meta.json').read_text())
+
+    def test_the_wait_for_a_restart_is_not_play_time(self):
+        for seconds, status in ((59, 'short'), (60, 'not-started')):    # 60 s is long enough; this game logged no start
+            with self.subTest(seconds):
+                self.root = Path(self.tmp) / str(seconds)
+                _, meta = self.play((seconds, 'proc/4242', 'gone'))
+                self.assertEqual((meta['end'] - meta['game_start'], meta['status']), (seconds, status))
+
+    def test_a_game_that_comes_back_ends_when_it_is_gone_for_good(self):
+        session, meta = self.play((20, 'proc/4242', 'gone'), (29, 'later/proc/4343', 'proc/4343'), (52, 'proc/4343', 'gone2'))
+        self.assertEqual((meta['end'] - meta['game_start'], meta['game_restarts']), (52, 1))
+        self.assertEqual({row.split(',')[1] for row in (session / 'sampler.csv').read_text().splitlines()[1:]}, {'4242', '4343'})
+
+    def test_a_driver_error_after_the_end_is_kept(self):
+        session, _ = self.play((52, 'proc/4242', 'gone'), late_error=61)
+        self.assertIn('Xid', (session / 'kernel.log').read_text())
+
+
 # ---------------------------------------------------------------- B6 helper, patient start, failure isolation, config, proton
 FAKE2 = r'''#!/usr/bin/env python3
 import json, os, shutil, time

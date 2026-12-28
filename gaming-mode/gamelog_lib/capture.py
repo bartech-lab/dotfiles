@@ -585,6 +585,7 @@ def record(launch_game):
     while True:
         tick_start = time.monotonic()
         if not alive(pid):
+            ended = time.time()    # the end, unless the game comes back
             pid = wait_for_game(RESTART_WAIT)
             if not pid:
                 break
@@ -599,7 +600,6 @@ def record(launch_game):
             process.update(capture_process(pid))
         sampler.tick()
         time.sleep(max(0, INTERVAL - (time.monotonic() - tick_start)))
-    ended = time.time()
     meta.update(end=ended, process=process, samples=sampler.n, recorder_cpu_s=round(sampler.close(), 2))
 
     events, crits, truncated = read_events(position)
@@ -611,7 +611,7 @@ def record(launch_game):
     meta['exit'] = 'graceful' if 'exit_graceful' in kinds[last_start:] else 'not graceful'
     meta['log_truncated'] = truncated
     meta['crit_counts'] = dict(sorted(crits.items(), key=lambda kv: -kv[1])[:20])
-    kernel = kernel_log(started, ended)
+    kernel = kernel_log(started, time.time())    # not ended: a driver or memory error can be logged after the game is gone
     if kernel:
         (session/'kernel.log').write_text(kernel + '\n')
 
