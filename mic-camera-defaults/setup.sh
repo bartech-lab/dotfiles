@@ -14,15 +14,20 @@ sed -e "s|__HOME__|$HOME|g" -e "s|__DOTFILES__|$DOTFILES_DIR|g" \
     "$DOTFILES_DIR/mic-camera-defaults/$LABEL.plist" > "$PLIST"
 
 launchctl bootout "$DOMAIN/$LABEL" >/dev/null 2>&1 || true
-# bootout is asynchronous; an immediate bootstrap can fail with error 5.
-for _ in 1 2 3; do
-    launchctl bootstrap "$DOMAIN" "$PLIST" 2>/dev/null && break
-    sleep 1
+# bootout is asynchronous: until the old service is gone, print still shows it and bootstrap fails.
+for _ in {1..150}; do
+    launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || break
+    sleep 0.2
 done
+launchctl bootstrap "$DOMAIN" "$PLIST"
 
-if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
-    echo "✓ $LABEL loaded"
+for _ in {1..50}; do
+    launchctl print "$DOMAIN/$LABEL" 2>/dev/null | grep 'state = running' >/dev/null && break
+    sleep 0.2
+done
+if launchctl print "$DOMAIN/$LABEL" 2>/dev/null | grep 'state = running' >/dev/null; then
+    echo "✓ $LABEL running"
 else
-    echo "Warning: $LABEL not visible in launchctl print" >&2
+    echo "Warning: $LABEL is loaded but not running" >&2
     exit 1
 fi

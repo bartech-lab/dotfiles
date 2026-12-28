@@ -28,14 +28,20 @@ done
 
 sed "s|__HOME__|$HOME|g" "$SRC_DIR/$LABEL.plist" > "$HOME/Library/LaunchAgents/$LABEL.plist"
 launchctl bootout "$LAUNCH_DOMAIN/$LABEL" >/dev/null 2>&1 || true
-# bootout is asynchronous, so an immediate bootstrap can lose the race and return 5. Retry, then let print decide.
-for _ in 1 2 3; do
-    launchctl bootstrap "$LAUNCH_DOMAIN" "$HOME/Library/LaunchAgents/$LABEL.plist" 2>/dev/null && break
-    sleep 1
+# bootout is asynchronous: until the old service is gone, print still shows it and bootstrap fails.
+for _ in {1..150}; do
+    launchctl print "$LAUNCH_DOMAIN/$LABEL" >/dev/null 2>&1 || break
+    sleep 0.2
 done
-if ! launchctl print "$LAUNCH_DOMAIN/$LABEL" >/dev/null 2>&1; then
-    echo "Warning: LaunchAgent not visible in launchctl print" >&2
+launchctl bootstrap "$LAUNCH_DOMAIN" "$HOME/Library/LaunchAgents/$LABEL.plist"
+
+for _ in {1..50}; do
+    launchctl print "$LAUNCH_DOMAIN/$LABEL" 2>/dev/null | grep 'state = running' >/dev/null && break
+    sleep 0.2
+done
+if ! launchctl print "$LAUNCH_DOMAIN/$LABEL" 2>/dev/null | grep 'state = running' >/dev/null; then
+    echo "Warning: LaunchAgent loaded but not running" >&2
     exit 1
 fi
-echo "LaunchAgent loaded"
+echo "LaunchAgent running"
 echo "Check: curl -s http://127.0.0.1:4445/status   Unstick: safari-reset   Log: ~/Library/Logs/safari-webdriver.log"

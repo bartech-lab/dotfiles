@@ -27,11 +27,12 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
 
     domain="gui/$(id -u)"
     launchctl bootout "$domain/$LABEL" >/dev/null 2>&1 || true
-    # bootout is asynchronous, so an immediate bootstrap can lose the race.
-    for _ in 1 2 3; do
-        launchctl bootstrap "$domain" "$plist" 2>/dev/null && break
-        sleep 1
+    # bootout is asynchronous: until the old service is gone, print still shows it and bootstrap fails.
+    for _ in {1..150}; do
+        launchctl print "$domain/$LABEL" >/dev/null 2>&1 || break
+        sleep 0.2
     done
+    launchctl bootstrap "$domain" "$plist"
 
     if launchctl print "$domain/$LABEL" >/dev/null 2>&1; then
         echo "LaunchAgent loaded"
