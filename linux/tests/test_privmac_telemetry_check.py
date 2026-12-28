@@ -17,6 +17,7 @@ if [ "$(wc -l < "$FAKE_SSH_TRIES")" -le "${FAKE_SSH_DOWN:-0}" ]; then
   echo "ssh: connect to host mac port 22: Network is unreachable" >&2; exit 255
 fi
 if [ "$(wc -l < "$FAKE_SSH_TRIES")" -gt "${FAKE_SSH_UP_FOR:-99}" ]; then exit 255; fi
+if [ "$(wc -l < "$FAKE_SSH_TRIES")" = "${FAKE_SSH_DOWN_AT:-0}" ]; then exit 255; fi
 script="${@: -1}"
 exec bash -c "${script//\\/usr\\/bin\\/log/$FAKE_LOG}"
 """
@@ -73,9 +74,11 @@ class PrivmacTelemetryCheck(unittest.TestCase):
     def window(self):
         return self.log_args.read_text().split("--last ")[1].split()[0]
 
-    def run_check(self, mode="ok", lines="", ssh_down=0, adids="0", ssh_up_for=99):
+    # adid_limit=0: one more look at the ad identifier, then the result counts.
+    def run_check(self, mode="ok", lines="", ssh_down=0, adids="0", ssh_up_for=99, ssh_down_at=0, adid_limit=0):
         env = {**self.env, "FAKE_LOG_MODE": mode, "FAKE_LOG_LINES": lines, "FAKE_SSH_DOWN": str(ssh_down),
-               "FAKE_ADIDS": adids, "FAKE_SSH_UP_FOR": str(ssh_up_for)}
+               "FAKE_ADIDS": adids, "FAKE_SSH_UP_FOR": str(ssh_up_for),
+               "FAKE_SSH_DOWN_AT": str(ssh_down_at), "PRIVMAC_ADID_OFF_LIMIT": str(adid_limit)}
         r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
         calls = self.calls.read_text() if self.calls.exists() else ""
         return r, calls
@@ -122,6 +125,13 @@ class PrivmacTelemetryCheck(unittest.TestCase):
         r, calls = self.run_check(lines=CLEAN_LINES, adids="1 0")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(calls, "job-status ok privmac-telemetry-check --max-age 50\n")
+
+    def test_ad_identifier_turned_off_late_is_ok_despite_a_lost_connection(self):
+        # The third look gets no connection, the fourth reads 0.
+        r, calls = self.run_check(lines=CLEAN_LINES, adids="1 1 0", ssh_down_at=3, adid_limit=45)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(calls, "job-status ok privmac-telemetry-check --max-age 50\n")
+        self.assertEqual(len(self.tries.read_text().splitlines()), 4)
 
     def test_ad_identifier_that_stays_on_is_failure(self):
         r, calls = self.run_check(lines=CLEAN_LINES, adids="1 1")

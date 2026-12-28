@@ -57,12 +57,17 @@ done
 
 adid="$(sed -n 's/^adid=//p' <<<"$out")"
 # Apple's daily account sync turns the identifier on; privmac's 5-minute ad-identifier-off job turns
-# it off again. Only a value that outlives that job is a problem, so look again after 6 minutes.
+# it off again. Only a value that outlives that job is a problem, so look until it is off, for 6 minutes.
 if [ "$adid" != 0 ] && [ "$adid" != unreadable ]; then
-  sleep "${PRIVMAC_ADID_RECHECK_DELAY:-360}"
-  if ! adid="$(timeout 60 ssh -o ConnectTimeout=20 mac \
-      'defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null || echo unreadable')"; then
-    echo "privmac unreachable for the second look; skipped"
+  deadline=$((SECONDS + ${PRIVMAC_ADID_OFF_LIMIT:-360}))
+  while :; do
+    sleep "${PRIVMAC_ADID_RECHECK_DELAY:-15}"
+    adid="$(timeout 60 ssh -o ConnectTimeout=20 mac \
+      'defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null || echo unreadable')" || adid=unreachable
+    if [ "$adid" = 0 ] || (( SECONDS >= deadline )); then break; fi
+  done
+  if [ "$adid" = unreachable ]; then
+    echo "privmac unreachable for the last look at the ad identifier; skipped"
     exit 0
   fi
 fi
