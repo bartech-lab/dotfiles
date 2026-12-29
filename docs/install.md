@@ -112,6 +112,16 @@ Versions that are already in a lockfile install as before.
 - `~/.npmrc` is a real file, not a symlink: `npm login` writes its token there, and this
   repository is public.
 
+## Yarn
+
+`./install.sh` puts a small `yarn` program into `~/.yarn/switch/bin` and links it from
+`~/.local/bin`. It downloads and runs the Yarn version that a project names under
+`packageManager` in its `package.json`.
+
+- Yarn's own installer is not used, because it also adds a line to `~/.zshrc` and `~/.bashrc`.
+- The version and the checksums are in `yarn_switch` in `install.sh`. A project can use a newer
+  Yarn without a change there.
+
 ## Global Git Ignore
 
 The repo tracks a global Git ignore file at `config/git/gitignore_global`.

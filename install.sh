@@ -182,8 +182,12 @@ if [[ "$DRY_RUN" == false && -f "$DOTFILES_DIR/Brewfile" ]]; then
     brew_output=$(brew bundle --file="$DOTFILES_DIR/Brewfile" 2>&1)
     brew_status=$?
     set -e
-    # pnpm and yarn shims that follow each project's packageManager pin.
-    command -v corepack > /dev/null 2>&1 && corepack enable
+    # pnpm shim that follows each project's packageManager pin. Yarn has a program of its own, see yarn_switch:
+    # Homebrew comes before ~/.local/bin in PATH, so the yarn shim of corepack would hide it.
+    if command -v corepack > /dev/null 2>&1; then
+        corepack enable pnpm
+        corepack disable yarn
+    fi
     # Register the keg-only Homebrew JDK for the user, so /usr/libexec/java_home (zshrc, Gradle) finds it without sudo.
     if [[ -d /opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk ]]; then
         mkdir -p "$HOME/Library/Java/JavaVirtualMachines"
@@ -392,8 +396,6 @@ elif [[ "$DOTFILES_OS" == linux ]]; then
         done < "$DOTFILES_DIR/linux/pkglist/pacman.txt"
         sudo pacman -S --needed --noconfirm "${pkgs[@]}"
         echo "✓ Pacman packages installed"
-        # yarn shim that follows each project's packageManager pin; pnpm comes from pacman (a corepack pnpm shim blocks its install).
-        sudo corepack enable yarn
     fi
 
     # --- Install AUR packages ---
@@ -893,6 +895,40 @@ npm_release_wait() {
 }
 
 npm_release_wait
+
+# Yarn: a small program that runs the version a project names in package.json
+#
+# Yarn's own installer does the same and also adds a line to ~/.zshrc and ~/.bashrc.
+yarn_switch() {
+    local version="6.0.0-rc.25" bin="$HOME/.yarn/switch/bin/yarn" target sum tmp
+    case "$(uname -sm)" in
+        "Linux x86_64") target=x86_64-unknown-linux-musl sum=b2e3144884f33e20c25a7ecb8eabebe584ec3f7fed76166e9cc6753053524819 ;;
+        "Darwin arm64") target=aarch64-apple-darwin sum=65afa9ced133e05afe094c859fc547d1633fe1527309d20aba2537a91d7d3025 ;;
+        *) echo "⚠ Yarn: no download is set for $(uname -sm)"; return 0 ;;
+    esac
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "  → Would make sure that Yarn $version is in $bin"
+        return 0
+    fi
+    if [[ "$("$bin" switch --version 2>/dev/null)" != "$version" ]]; then
+        tmp=$(mktemp -d)
+        if ! { curl -fsSL -o "$tmp/yarn.zip" "https://github.com/yarnpkg/zpm/releases/download/v$version/yarn-$target.zip" &&
+            echo "$sum  $tmp/yarn.zip" | sha256sum -c - >/dev/null &&
+            bsdtar -xf "$tmp/yarn.zip" -C "$tmp" yarn; }; then
+            rm -rf "$tmp"
+            echo "⚠ Yarn $version was not installed: the download failed or its checksum is wrong"
+            return 0
+        fi
+        mkdir -p "${bin%/*}"
+        mv -f "$tmp/yarn" "$bin"
+        rm -rf "$tmp"
+    fi
+    mkdir -p "$HOME/.local/bin"
+    ln -sfn "$bin" "$HOME/.local/bin/yarn"
+    echo "✓ Yarn $version"
+}
+
+yarn_switch
 
 # curl
 config_symlinks "$DOTFILES_DIR/config/curl/curlrc" "$HOME/.curlrc" "curl config"

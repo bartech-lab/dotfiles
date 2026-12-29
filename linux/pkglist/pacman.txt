@@ -45,7 +45,6 @@ python-pip
 python
 nodejs
 npm
-corepack
 pnpm
 gcc
 make
