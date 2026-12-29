@@ -67,7 +67,7 @@ disk-root   test "$(df -P / | awk 'NR==2 {print int($5)}')" -lt 90
 
 A deliberate stop (for example `gaming on`) writes `$XDG_RUNTIME_DIR/heartbeat-pause`
 (override with `HEARTBEAT_PAUSE_FILE`). Every label or probe named in a `pause=` line is
-reported as `paused` instead of checked. A pause idle for more than `max_age_hours` is itself a
+reported as `paused` instead of checked, and so is the job record of a paused `<job>.service`. A pause idle for more than `max_age_hours` is itself a
 problem, `pause-<owner>` with status `stale`. Idle time counts from the later of `since` and the
 epoch in the optional `busy_file`, which the owner writes while the pause is still needed; a
 missing, unreadable or future mark falls back to `since`. The optional `max_total_hours` caps the

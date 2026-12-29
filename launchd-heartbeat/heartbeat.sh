@@ -379,6 +379,11 @@ if [[ -d "$JOBS_DIR" ]]; then
     for record in "$JOBS_DIR"/*.status; do
         [[ -f "$record" ]] || continue
         job=$(basename "$record" .status)
+        # The pause names the unit; its job record goes stale for the same reason.
+        if is_paused "$job" || is_paused "$job.service"; then
+            record_paused "$job"
+            continue
+        fi
         monitored=$((monitored + 1))
         result=$(check_job_record "$record")
         case "$result" in

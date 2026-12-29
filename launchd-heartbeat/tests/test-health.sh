@@ -414,6 +414,23 @@ assert_eq "$(notify_count)" 0 'paused checks must not notify'
 assert_not_contains "$ERROR_LOG" 'p-live' 'paused probe was run and logged as failing'
 assert_not_contains "$ERROR_LOG" 'down.service' 'paused label was checked and logged as a problem'
 
+echo "== pause covers the job record of a paused unit"
+reset
+printf 'p-fine true\n' > "$PROBES"
+write_record nightly "last_success=$((now - 35 * 3600))" 'max_age_hours=30'
+write_record nightly-two "last_success=$((now - 35 * 3600))" 'max_age_hours=30'
+write_pause "$((now - 60))" 12 gaming nightly.service
+rc=0
+out=$(hb --status) || rc=$?
+assert_eq "$rc" 2 'the stale job that is not paused must still exit 2'
+assert_line "$out" '^paused nightly owner=gaming' 'job record of a paused unit lacks paused line'
+assert_no_line "$out" '^FAIL nightly ' 'job record of a paused unit still reported stale'
+assert_line "$out" '^FAIL nightly-two stale' 'stale job not in pause= must still FAIL'
+hb
+assert_contains "$NOTIFY_LOG" 'nightly-two (stale)' 'stale job not in pause= must notify'
+assert_not_contains "$NOTIFY_LOG" 'nightly (stale)' 'job record of a paused unit must not notify'
+rm -f "$JOB_DIR"/nightly*.status
+
 echo "== stale pause"
 reset
 printf 'p-paused false\n' > "$PROBES"
