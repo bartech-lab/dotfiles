@@ -216,11 +216,13 @@ class GuardTest(unittest.TestCase):
     def test_alert_names_only_a_non_launcher_unit(self):
         self.write_cgroup(HIGH * 85 // 100)
         self.assertIn(f"in test unit {UNIT}", self.run_once())
-        real = self.tmp / "cg" / ("app-org.wezfurlong.wezterm@" + "0123456789abcdef" * 2 + ".service")
-        self.cg.rename(real)
-        out = self.run_once()
-        self.assertTrue(out.startswith("warn"), out)
-        self.assertNotIn("wezterm@", out)
+        cg = self.cg
+        for instance in ("0123456789abcdef" * 2, "server"):
+            with self.subTest(instance):
+                cg = cg.rename(self.tmp / "cg" / f"app-org.wezfurlong.wezterm@{instance}.service")
+                out = self.run_once()
+                self.assertTrue(out.startswith("warn"), out)
+                self.assertNotIn("wezterm@", out)
 
     def test_process_with_chromium_comm_but_other_argv0_is_killed(self):
         exe = self.bin / "chromium"

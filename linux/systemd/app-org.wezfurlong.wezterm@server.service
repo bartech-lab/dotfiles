@@ -1,0 +1,11 @@
+# The tab server, apart from any WezTerm window. wezterm.lua (serve_command) starts it on the first connection.
+# The name matches app-org.wezfurlong.wezterm@*, so memory-cap.conf and wezterm-mem-guard cover it.
+[Unit]
+Description=WezTerm tab server: every tab and what runs in it
+Documentation=https://wezterm.org/multiplexing.html
+
+[Service]
+# --daemonize takes the lock on the pid file: a second server refuses to start instead of taking over the socket.
+Type=forking
+PIDFile=%t/wezterm/pid
+ExecStart=/usr/bin/wezterm-mux-server --daemonize

@@ -54,9 +54,15 @@ config.set_environment_variables = {
 -- The unix domain is the default for both `wezterm` and explicit `wezterm
 -- start` launches.  The latter is used by desktop launchers and would bypass
 -- default_gui_startup_args on its own.
+--
+-- On Linux the server gets its own systemd unit.  Started by the window, it
+-- would share the window's unit, and stopping that unit would close every tab.
 config.unix_domains = {
   {
     name = 'unix',
+    serve_command = wezterm.target_triple:find 'linux'
+        and { 'systemctl', '--user', 'start', 'app-org.wezfurlong.wezterm@server.service' }
+      or nil,
   },
 }
 config.default_domain = 'unix'

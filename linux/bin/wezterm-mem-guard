@@ -121,7 +121,7 @@ def check(cg):
         return "ok", ""
     anon = anon_bytes(cg)
     unit = os.path.basename(cg)
-    real = re.fullmatch(r"app-org\.wezfurlong\.wezterm@[0-9a-f]{32}\.service", unit)
+    real = re.fullmatch(r"app-org\.wezfurlong\.wezterm@([0-9a-f]{32}|server)\.service", unit)
     usage = f"{gib(anon)} of the {gib(high)} limit" + ("" if real else f" in test unit {unit}")
     if anon * 100 < WARN * high:
         return "ok", usage

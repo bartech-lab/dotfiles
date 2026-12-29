@@ -84,6 +84,10 @@ Run `wezterm` to reconnect locally. The Linux application launcher uses `wezterm
 creating another window. Explicit `wezterm start` creates a new terminal, so use
 `wezterm` or the application launcher for normal reattachment.
 
+On Linux, the first window starts the server in its own systemd unit, `app-org.wezfurlong.wezterm@server.service`.
+Stopping or killing a window's unit therefore leaves the tabs running. Stopping the server's unit closes every tab.
+A server started by `wezterm cli`, or by a connection from the Mac before any local window, runs outside this unit.
+
 The server and retained terminal buffers consume memory while disconnected.
 Closing finished tabs releases their process resources. Persistence does not
 preserve live processes through reboot or server termination.
