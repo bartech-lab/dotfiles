@@ -533,6 +533,11 @@ local file that never goes into this repository (`CLAUDE_PP_ROOTS` overrides
 the path). An interactive session starts only inside one of them; a headless
 run (`-p`) starts anywhere, for helpers that work in a staged folder.
 
+An interactive session starts at `xhigh` effort. The settings file is shared
+with the main account, so it cannot hold a second default. Your own `--effort`
+or `--model` turns this off, and `/effort` still works inside the session.
+Headless runs (`-p`) keep what their caller sets.
+
 The team account uses `CLAUDE_CONFIG_DIR=~/.claude-pp`, so its login is
 separate: macOS keeps it in a Keychain item keyed by the directory path, Linux
 in `~/.claude-pp/.credentials.json`.

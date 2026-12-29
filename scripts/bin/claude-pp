@@ -20,6 +20,9 @@
 # session starts only inside a root; headless runs (-p) start anywhere, for
 # helpers that run in a staged folder.
 #
+# An interactive session starts at xhigh effort, unless you pass --effort or --model.
+# Headless runs keep what their caller sets.
+#
 # Usage: claude-pp [claude args...]
 #   first run: start claude with CLAUDE_CONFIG_DIR set to the profile, /login to the team
 #   organisation, then save its organizationUuid to ~/.config/claude-pp/org-uuid
@@ -210,4 +213,12 @@ unset CLAUDE_CODE_OAUTH_TOKEN
 # set, Claude gets the path only and opens the file with its Read tool, which the hooks check.
 export CLAUDE_CODE_DISABLE_FILE_MENTIONS=1
 export CLAUDE_CONFIG_DIR="$profile"
-exec claude "$@"
+# settings.json is shared with the main account, so this account's own default effort is set here.
+effort=(--effort xhigh)
+for a in "$@"; do
+    case $a in
+        --) break ;;
+        -p | --print | --effort | --effort=* | --model | --model=* | -h | --help | -v | --version) effort=() ;;
+    esac
+done
+exec claude ${effort[@]+"${effort[@]}"} "$@"

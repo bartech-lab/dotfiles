@@ -164,6 +164,16 @@ rm -rf "$OUT"
 call=(); while IFS= read -r l; do call+=("$l"); done < "$HOME/claude-call"
 [[ ${call[0]} == "$P" && ${call[1]} == --help ]] || fail "--help did not reach claude: ${call[*]}"
 
+# An interactive session starts at xhigh; a level or model of your own, and a headless run, stay as given.
+args_of() { "$TOOL" "$@" 2>/dev/null; tail -n +2 "$HOME/claude-call" | paste -sd ' ' -; }
+[[ $(args_of) == "--effort xhigh" ]] || fail "no default effort: $(args_of)"
+[[ $(args_of -c) == "--effort xhigh -c" ]] || fail "no default effort with -c: $(args_of -c)"
+[[ $(args_of -- --effort) == "--effort xhigh -- --effort" ]] || fail "a prompt was read as a flag"
+for own in "--effort max" "--effort=max" "--model sonnet" "--model=sonnet" "-p x" "--version"; do
+    read -ra words <<< "$own"
+    [[ $(args_of "${words[@]}") == "$own" ]] || fail "$own was changed: $(args_of "${words[@]}")"
+done
+
 # An SSH shell on macOS carries the main account's token, which outranks the team login.
 CLAUDE_CODE_OAUTH_TOKEN=main-token "$TOOL" -p x
 [[ $(<"$HOME/claude-token") == none ]] || fail "the main account's token reached the team session"
