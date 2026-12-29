@@ -4,21 +4,14 @@
 # Over COMFYUI_MEM (default 32G) only ComfyUI is killed. Extra arguments go to main.py.
 # --collect: a scope killed for memory is removed, so the next start can reuse the name.
 # --disable-pinned-memory: pinned (locked) RAM cannot be reclaimed and made up most of the measured 29-31 GB peaks.
-# Game mode stops Docker, heavy timers and monitor apps. If this script turned it on, it turns it off when
-# ComfyUI exits; if game mode was already on, it stays on.
+# `gaming run` stops Docker, heavy timers and monitor apps until ComfyUI exits or its window is closed. Game mode
+# stays on after that only if it was switched on by hand or a game is still running.
 set -euo pipefail
 cd "$HOME/Projects/faceswap/ComfyUI"
 
-ours=0
-trap '[ "$ours" = 1 ] && gaming off' EXIT
-status=$(gaming status) || true
-if [[ "$status" != 'Game mode on'* ]]; then
-    ours=1
-    gaming on || true  # it already said what it could not stop, and the rest is stopped
-fi
-trap ':' INT  # Ctrl+C stops ComfyUI (it handles SIGINT); the script lives on to run the EXIT trap
+trap ':' INT  # Ctrl+C stops ComfyUI (it handles SIGINT); the script lives on to return its exit code
 
-systemd-run --user --scope --collect --unit=comfyui --description="ComfyUI in its own memory scope" \
+gaming run -- systemd-run --user --scope --collect --unit=comfyui --description="ComfyUI in its own memory scope" \
     -p MemoryMax="${COMFYUI_MEM:-32G}" -p MemorySwapMax=0 \
     .venv/bin/python main.py --disable-pinned-memory "$@" || rc=$?
 # Ctrl+C (130) is the normal way to stop it; any other failure keeps its exit code.

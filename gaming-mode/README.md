@@ -13,6 +13,11 @@ Press **Meta+Shift+G**, or type `gaming`. Press or type it again after the game.
 | `gaming status` | what is stopped, since when, VRAM free |
 | `gaming run -- %command%` | Steam launch option: on before the game, off after it exits |
 
+`gaming run` leaves game mode on in two cases: it was switched on by hand (the shortcut, `gaming`
+or `gaming on`), or another `gaming run` still lasts. Path of Exile 2 and `comfyui` both start
+through it, so the last one to exit switches game mode off. A run that was killed, or whose
+terminal window was closed, does not count. `gaming off` always switches off.
+
 ## New games
 
 `game-quirks` lists every installed Steam and Lutris game with its frame generation decision, kept in `games.conf`. `game-quirks.path` runs it when a game is installed, and `ops notify` names any game without a decision.
@@ -30,7 +35,7 @@ Lutris reads environment variables from `system: env:`. It ignores `game: env:`.
 
 The game's desktop icon runs `poe2-session`. It switches game mode on, starts the game
 through Lutris with `gamelog play`, waits until the game exits, then switches game mode off
-(unless it was already on). It records nothing.
+(unless it was switched on by hand or ComfyUI is still open). It records nothing.
 
 Recording is off since 2026-12-13: the settings were settled. To record again, change `play`
 to `record --launch` in `poe2-session` and run `gamelog install-env`. A recorded session then

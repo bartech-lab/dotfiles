@@ -13,13 +13,18 @@ Usage: gaming [on|off|status|run -- COMMAND...]
   on       stop Docker, heavy monitors and heavy timers
   off      restart exactly what `on` stopped
   status   show what is stopped and how much VRAM is free
-  run      `on`, run COMMAND, then `off` (Steam: gaming run -- %command%)
+  run      `on`, run COMMAND, then `off` (Steam: gaming run -- %command%);
+           stays on after `gaming on`, or while another `run` still lasts
 EOF
 }
 
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 STATE_DIR="${GAMING_STATE_DIR:-$RUNTIME_DIR/gaming}"
 STATE_FILE="$STATE_DIR/state"
+# Who needs game mode: MANUAL_FILE after `gaming on`, and one file per `gaming run`,
+# locked for as long as that run lives. A killed run loses its lock, so it stops counting.
+MANUAL_FILE="$STATE_DIR/manual"
+HOLDS_DIR="$STATE_DIR/holds"
 PAUSE_FILE="${HEARTBEAT_PAUSE_FILE:-$RUNTIME_DIR/heartbeat-pause}"
 APPS_FILE="${GAMING_APPS_FILE:-$HOME/.config/gaming/apps.conf}"
 # The heartbeat flags a pause idle for MAX_AGE_HOURS (no big GPU job, see
@@ -141,7 +146,7 @@ cmd_off() {
             system) sudo -n /usr/bin/systemctl start "$unit" >/dev/null 2>&1 || failed+=("$unit") ;;
         esac
     done
-    rm -f "$STATE_FILE" "$PAUSE_FILE"
+    rm -f "$STATE_FILE" "$PAUSE_FILE" "$MANUAL_FILE" "${HOLDS_DIR:?}"/*
     systemctl --user stop "$GPU_LOG_UNIT" >/dev/null 2>&1 || true
 
     local msg="Game mode off."
@@ -150,17 +155,41 @@ cmd_off() {
     (( ${#failed[@]} == 0 ))
 }
 
+cmd_on_by_hand() {
+    touch "$MANUAL_FILE"
+    cmd_on
+}
+
+hold() {
+    mkdir -p "$HOLDS_DIR"
+    exec 7> "$HOLDS_DIR/$$"
+    flock 7
+    [[ -f "$STATE_FILE" ]] || cmd_on 7>&-
+}
+
+release() {
+    exec 7>&-
+    rm -f "$HOLDS_DIR/$$"
+    [[ -f "$STATE_FILE" && ! -f "$MANUAL_FILE" ]] || return 0
+    local other
+    for other in "$HOLDS_DIR"/*; do
+        [[ -f "$other" ]] || continue
+        flock -n "$other" true || return 0
+    done
+    cmd_off
+}
+
 cmd_run() {
     [[ "${1:-}" == -- ]] && shift
     (( $# )) || { usage >&2; return 2; }
     local rc=0
-    # Game mode switched on by hand stays on after the game exits.
-    if [[ ! -f "$STATE_FILE" ]]; then
-        with_lock cmd_on || true
-        exec 9>&-
-        trap 'with_lock cmd_off' EXIT
-    fi
-    "$@" || rc=$?
+    # A closed terminal window sends SIGHUP until this script is gone: wait for
+    # COMMAND to end, then ignore the signals so nothing cuts the release short.
+    trap ':' HUP INT TERM
+    trap 'trap "" HUP INT TERM; with_lock release' EXIT
+    with_lock hold || true
+    exec 9>&-
+    "$@" 7>&- || rc=$?
     return "$rc"
 }
 
@@ -173,8 +202,8 @@ with_lock() {
 
 case "${1:-toggle}" in
     toggle)
-        if [[ -f "$STATE_FILE" ]]; then with_lock cmd_off; else with_lock cmd_on; fi ;;
-    on) with_lock cmd_on ;;
+        if [[ -f "$STATE_FILE" ]]; then with_lock cmd_off; else with_lock cmd_on_by_hand; fi ;;
+    on) with_lock cmd_on_by_hand ;;
     off) with_lock cmd_off ;;
     status) cmd_status ;;
     run) shift; cmd_run "$@" ;;

@@ -8,21 +8,10 @@ import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "bin" / "comfyui"
 FAKE_GAMING = """#!/bin/bash
-echo "gaming $*" >> "$CALLS"
-if [ "$1" = status ]; then
-    if [ -f "$STATE" ]; then
-        echo "Game mode on since 2026-11-24 10:00. VRAM free: 12.0 GB"
-        sleep 0.3
-        for i in $(seq 1 3000); do echo "  stopped: unit-$i.service"; done
-    else
-        echo "Game mode off. VRAM free: 2.0 GB"
-    fi
-elif [ "$1" = on ]; then
-    touch "$STATE"
-    exit "${ON_EXIT:-0}"
-elif [ "$1" = off ]; then
-    rm -f "$STATE"
-fi
+echo "gaming $1 $2 $3" >> "$CALLS"
+[ "$1 $2" = "run --" ] || exit 64
+shift 2
+"$@"
 """
 FAKE_SYSTEMD_RUN = """#!/bin/bash
 echo "systemd-run $*" >> "$CALLS"
@@ -43,9 +32,8 @@ class ComfyuiLauncherTest(unittest.TestCase):
             path.write_text(body)
             path.chmod(0o755)
         self.calls = root / "calls"
-        self.state = root / "game-mode-on"
         self.env = {"HOME": str(root / "home"), "PATH": f"{self.bin}:/usr/bin:/bin",
-                    "CALLS": str(self.calls), "STATE": str(self.state)}
+                    "CALLS": str(self.calls)}
 
     def run_launcher(self, run_exit=0):
         env = dict(self.env, RUN_EXIT=str(run_exit))
@@ -53,32 +41,15 @@ class ComfyuiLauncherTest(unittest.TestCase):
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         return result, calls
 
-    def test_game_mode_that_was_already_on_is_left_on_even_when_status_prints_many_lines(self):
-        self.state.touch()
-        for _ in range(3):
-            result, calls = self.run_launcher()
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertNotIn("gaming on", calls)
-            self.assertNotIn("gaming off", calls)
-            self.assertTrue(self.state.exists())
-
-    def test_game_mode_that_the_launcher_turned_on_is_turned_off_after_the_run(self):
+    def test_comfyui_runs_inside_gaming_run_so_game_mode_ends_with_it(self):
         result, calls = self.run_launcher()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([c.split(" --")[0] for c in calls], ["gaming status", "gaming on", "systemd-run", "gaming off"])
-        self.assertFalse(self.state.exists())
+        self.assertEqual([c.split(" --user")[0] for c in calls], ["gaming run -- systemd-run", "systemd-run"])
+        self.assertIn(".venv/bin/python main.py --disable-pinned-memory", calls[1])
 
-    def test_it_starts_and_turns_game_mode_off_again_when_game_mode_could_not_stop_everything(self):
-        self.env["ON_EXIT"] = "1"
-        result, calls = self.run_launcher()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([c.split(" --")[0] for c in calls], ["gaming status", "gaming on", "systemd-run", "gaming off"])
-        self.assertFalse(self.state.exists())
-
-    def test_a_failed_run_keeps_its_exit_code_and_still_turns_game_mode_off(self):
-        result, calls = self.run_launcher(run_exit=137)
+    def test_a_failed_run_keeps_its_exit_code(self):
+        result, _ = self.run_launcher(run_exit=137)
         self.assertEqual(result.returncode, 137)
-        self.assertEqual(calls[-1], "gaming off")
 
     def test_a_run_stopped_with_ctrl_c_counts_as_a_clean_exit(self):
         result, _ = self.run_launcher(run_exit=130)

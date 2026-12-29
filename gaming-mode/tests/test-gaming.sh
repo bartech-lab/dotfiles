@@ -32,6 +32,7 @@ assert_file_lacks() { if [[ -f "$1" ]] && grep -E -- "$2" "$1" >/dev/null; then 
 assert_nonzero() { [[ "$1" != 0 ]] || fail "$2 (exit code was 0)"; }
 
 mkdir -p "$MOCK_BIN"
+export SLOW="$T/slow"
 export EVENTS ACTIVE FAIL_STOP FAIL_START NOSUDO NOTIFY_LOG MOCK_BIN HEARTBEAT_PAUSE_FILE="$PAUSE_FILE"
 
 cat > "$MOCK_BIN/systemctl" <<'STUB'
@@ -53,6 +54,11 @@ case "$verb" in
         ;;
     start)
         unit="${args[1]:-}"
+        # While $SLOW exists, a start says it was reached and waits.
+        if [[ -e "$SLOW" ]]; then
+            touch "$SLOW.reached"
+            while [[ -e "$SLOW" ]]; do sleep 0.05; done
+        fi
         if grep -qxF -- "$unit" "$FAIL_START" 2>/dev/null; then exit 1; fi
         echo "$unit" >> "$ACTIVE"
         ;;
@@ -309,6 +315,120 @@ assert_eq "$(calls start | grep -c . || true)" 0 'run while on started units'
 assert_eq "$(calls stop | grep -c . || true)" 0 'run while on stopped units again'
 run_gaming off
 assert_eq "$(calls start | sorted)" "$(printf '%s\n' "${ALL_UNITS[@]}" | sorted)" 'off after run-while-on lost the snapshot'
+
+# wait_until <what> <command...>: up to 10 s for a state, then fail.
+wait_until() {
+    local what="$1" i
+    shift
+    for (( i = 0; i < 200; i++ )); do "$@" && return 0; sleep 0.05; done
+    fail "timed out waiting: $what"
+}
+# hold <name>: a `gaming run` whose command lasts until $T/release-<name> exists.
+hold() {
+    bash "$GAMING_BIN" run -- bash -c 'touch "$1/in-$2"; while [[ ! -e "$1/release-$2" ]]; do sleep 0.05; done' _ "$T" "$1" >/dev/null 2>&1 &
+    held=$!
+    wait_until "$1 started" test -e "$T/in-$1"
+}
+
+echo "== two runs overlap: the last one to exit turns game mode off"
+reset
+hold first; first=$held
+hold second; second=$held
+touch "$T/release-first"; wait "$first"
+[[ -f "$STATE_DIR/state" ]] || fail 'the first exit turned game mode off under the second run'
+touch "$T/release-second"; wait "$second"
+[[ ! -e "$STATE_DIR/state" ]] || fail 'the last exit left game mode on'
+
+echo "== a run that was killed does not keep game mode on"
+reset
+hold killed
+kill -KILL "$held"; wait "$held" 2>/dev/null || true
+[[ -f "$STATE_DIR/state" ]] || fail 'harness: the killed run should have left game mode on'
+run_gaming run -- true
+[[ ! -e "$STATE_DIR/state" ]] || fail 'a killed run kept game mode on after the next game'
+touch "$T/release-killed"
+
+echo "== on by hand during a run stays on after it"
+reset
+hold game
+run_gaming on
+touch "$T/release-game"; wait "$held"
+[[ -f "$STATE_DIR/state" ]] || fail 'the run turned off game mode that was switched on by hand'
+run_gaming off
+run_gaming run -- true
+[[ ! -e "$STATE_DIR/state" ]] || fail 'the by-hand mark survived off'
+
+echo "== off by hand during a run wins, also for the next run"
+reset
+hold comfy
+run_gaming off
+assert_eq "$rc" 0 'off during a run must exit 0'
+[[ ! -e "$STATE_DIR/state" ]] || fail 'off during a run left game mode on'
+run_gaming run -- true
+[[ ! -e "$STATE_DIR/state" ]] || fail 'a run that off already released kept game mode on'
+touch "$T/release-comfy"; wait "$held" || fail 'a run released by off must keep its exit code'
+
+echo "== closing the terminal window turns game mode off"
+reset
+cat > "$T/program.sh" <<'PROGRAM'
+# Closes on SIGHUP, but only once told to; notes whether switching off had waited for it.
+closing() {
+    trap '' HUP
+    while [[ ! -e "$T/may-close" ]]; do sleep 0.05; done
+    [[ -e "$SLOW.reached" ]] || touch "$T/off-waited"
+    exit 0
+}
+trap closing HUP
+touch "$T/in-window"
+while :; do sleep 0.05; done
+PROGRAM
+# Like Ghostty: hang up the pty, then SIGHUP the process group until its leader is gone.
+# The program and the first unit start are each held through 50 hangups.
+T="$T" python3 - "$GAMING_BIN" <<'PY'
+import os, pathlib, pty, signal, sys, time
+work, slow = pathlib.Path(os.environ["T"]), pathlib.Path(os.environ["SLOW"])
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash", sys.argv[1], "run", "--", "bash", str(work / "program.sh")])
+end = time.time() + 20
+while not (work / "in-window").exists():
+    if time.time() > end: sys.exit("window: the program never started")
+    time.sleep(0.02)
+slow.touch()
+os.close(fd)
+closing = switching_off = 0
+while os.waitpid(pid, os.WNOHANG)[0] == 0:
+    if time.time() > end: sys.exit("window: the launcher never ended")
+    try: os.killpg(pid, signal.SIGHUP)
+    except ProcessLookupError: pass
+    closing += 1
+    if closing == 50: (work / "may-close").touch()
+    if (work / "slow.reached").exists(): switching_off += 1
+    if switching_off == 50: slow.unlink()
+    time.sleep(0.01)
+(work / "may-close").touch()
+slow.unlink(missing_ok=True)
+PY
+[[ -e "$T/off-waited" ]] || fail 'switching off did not wait for the program to close'
+[[ ! -e "$STATE_DIR/state" && ! -e "$PAUSE_FILE" ]] || fail 'closing the window left game mode on'
+assert_eq "$(sort "$ACTIVE" | tr '\n' ' ')" "$(printf '%s\n' "${ALL_UNITS[@]}" | sort | tr '\n' ' ')" 'closing the window did not bring every unit back'
+
+echo "== a game started while the last run is switching off still gets game mode"
+reset
+# Switching off waits at its first start until the next run is queued on the lock.
+hold old; old=$held
+touch "$SLOW" "$T/release-old"
+wait_until 'old run switching off' test -e "$SLOW.reached"
+bash "$GAMING_BIN" run -- bash -c 'touch "$1/new-ran"; while [[ ! -e "$1/old-done" ]]; do sleep 0.05; done; [[ -f "$GAMING_STATE_DIR/state" ]] && touch "$1/had-mode"' _ "$T" >/dev/null 2>&1 &
+new=$!
+lock_inode=$(stat -c %i "$STATE_DIR/lock")
+queued_or_ran() { grep -q -- "-> FLOCK .*:$lock_inode " /proc/locks || [[ -e "$T/new-ran" ]]; }
+wait_until 'new run queued' queued_or_ran
+rm -f "$SLOW"
+wait "$old"; touch "$T/old-done"
+wait "$new" || true
+[[ -e "$T/had-mode" ]] || fail 'the new game ran without game mode'
+[[ ! -e "$STATE_DIR/state" ]] || fail 'the new game left game mode on'
 
 echo "== a timer's service that is running now is named and left alone"
 reset

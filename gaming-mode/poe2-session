@@ -3,8 +3,8 @@
 # runs this. To record sessions again, swap "play" for "record --launch".
 #
 # While the game runs the bottom Plasma panel dodges windows; its old setting
-# comes back at exit. Game mode is switched off at exit only if this launch
-# switched it on (see gaming run).
+# comes back at exit. Game mode is switched off at exit, unless it was switched on
+# by hand or ComfyUI is still open (see gaming run).
 
 set -u
 
