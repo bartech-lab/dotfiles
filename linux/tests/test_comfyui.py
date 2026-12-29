@@ -45,7 +45,7 @@ class ComfyuiLauncherTest(unittest.TestCase):
         result, calls = self.run_launcher()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([c.split(" --user")[0] for c in calls], ["gaming run -- systemd-run", "systemd-run"])
-        self.assertIn(".venv/bin/python main.py --disable-pinned-memory", calls[1])
+        self.assertIn(".venv/bin/python main.py --disable-pinned-memory --vram-headroom 1", calls[1])
 
     def test_a_failed_run_keeps_its_exit_code(self):
         result, _ = self.run_launcher(run_exit=137)

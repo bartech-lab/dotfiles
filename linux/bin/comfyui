@@ -4,6 +4,7 @@
 # Over COMFYUI_MEM (default 32G) only ComfyUI is killed. Extra arguments go to main.py.
 # --collect: a scope killed for memory is removed, so the next start can reuse the name.
 # --disable-pinned-memory: pinned (locked) RAM cannot be reclaimed and made up most of the measured 29-31 GB peaks.
+# --vram-headroom 1: keep 1 GB more video memory free for the desktop. Without it KWin ran out and terminals froze.
 # `gaming run` stops Docker, heavy timers and monitor apps until ComfyUI exits or its window is closed. Game mode
 # stays on after that only if it was switched on by hand or a game is still running.
 set -euo pipefail
@@ -13,7 +14,7 @@ trap ':' INT  # Ctrl+C stops ComfyUI (it handles SIGINT); the script lives on to
 
 gaming run -- systemd-run --user --scope --collect --unit=comfyui --description="ComfyUI in its own memory scope" \
     -p MemoryMax="${COMFYUI_MEM:-32G}" -p MemorySwapMax=0 \
-    .venv/bin/python main.py --disable-pinned-memory "$@" || rc=$?
+    .venv/bin/python main.py --disable-pinned-memory --vram-headroom 1 "$@" || rc=$?
 # Ctrl+C (130) is the normal way to stop it; any other failure keeps its exit code.
 [ "${rc:-0}" = 130 ] && rc=0
 exit "${rc:-0}"
