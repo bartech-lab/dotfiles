@@ -299,7 +299,7 @@ macos-disable-notification-center [--check]
 - Never sleep when idle, on battery or charger (sudo); the screen still turns off and locks. Closing the lid still sleeps
 
 #### Network
-- Wi-Fi DNS: Cloudflare (1.1.1.1, 1.0.0.1 and their IPv6 addresses), for every Wi-Fi network
+- Wi-Fi DNS: Google first (8.8.8.8), Cloudflare second (1.1.1.1), and their IPv6 addresses, for every Wi-Fi network
 
 #### Privacy
 - No Mac analytics to Apple, no crash and usage data to app developers (sudo)

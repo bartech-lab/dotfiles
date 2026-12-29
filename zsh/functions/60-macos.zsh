@@ -167,8 +167,9 @@ macos-defaults() {
     # stops the microphone for 0.8 s in every app
     defaults write com.apple.universalaccess systemTranscriptionEnabled -bool false
 
-    # Network: Cloudflare DNS for the Wi-Fi service, which covers every Wi-Fi network
-    networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001
+    # Network: Google DNS first, Cloudflare second, for the Wi-Fi service, which covers every
+    # Wi-Fi network. Two providers, so that trouble at one does not stop both
+    networksetup -setdnsservers Wi-Fi 8.8.8.8 1.1.1.1 2001:4860:4860::8888 2606:4700:4700::1111
     
     # ============================================
     # DOCK SETTINGS
