@@ -102,6 +102,16 @@ includes.
 Re-running `./install.sh` keeps an existing `~/.gitconfig` and its entries. It only adds
 the include line when missing.
 
+## npm
+
+`./install.sh` adds `min-release-age=7` to `~/.npmrc`: npm and npx skip versions younger
+than 7 days, because most hijacked releases are noticed in that time.
+Versions that are already in a lockfile install as before.
+
+- For an urgent fix, add `--min-release-age=0` to the command. Look at that release first.
+- `~/.npmrc` is a real file, not a symlink: `npm login` writes its token there, and this
+  repository is public.
+
 ## Global Git Ignore
 
 The repo tracks a global Git ignore file at `config/git/gitignore_global`.

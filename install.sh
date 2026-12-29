@@ -875,6 +875,25 @@ git_config_include() {
 
 git_config_include
 
+# npm: wait 7 days before a new version, in every npm and npx command
+#
+# ~/.npmrc is a real file, not a symlink: `npm login` writes its token there,
+# and this repository is public.
+npm_release_wait() {
+    local dest="$HOME/.npmrc" line="min-release-age=7"
+    if grep -qs '^min-release-age=' "$dest"; then
+        [[ "$DRY_RUN" == true ]] && echo "  → npm already waits before a new version" \
+            || echo "✓ npm already waits before a new version"
+    elif [[ "$DRY_RUN" == true ]]; then
+        echo "  → Would add $line to $dest"
+    else
+        (umask 077 && echo "$line" >> "$dest")
+        echo "✓ npm waits 7 days before a new version"
+    fi
+}
+
+npm_release_wait
+
 # curl
 config_symlinks "$DOTFILES_DIR/config/curl/curlrc" "$HOME/.curlrc" "curl config"
 
