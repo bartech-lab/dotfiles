@@ -543,6 +543,17 @@ rc=0
 hb --status > /dev/null || rc=$?
 assert_eq "$rc" 2 'a failed systemd-run unit is a scheduled job and must fail'
 
+echo "== failed units: DrKonqi's crash hand-over is ignored, its other units are not"
+reset
+unit_line 'drkonqi-coredump-processor@75-37572-1481261_81133900-0.service' > "$FAILED_UNITS.system"
+rc=0
+hb --status > /dev/null || rc=$?
+assert_eq "$rc" 0 'a failed crash hand-over must stay healthy'
+unit_line 'drkonqi-coredump-cleanup.service' > "$FAILED_UNITS.user"
+rc=0
+hb --status > /dev/null || rc=$?
+assert_eq "$rc" 2 'another failed DrKonqi unit must fail'
+
 echo "== failed units: a unit in the label list is not reported twice"
 reset
 printf 'down.service\n' > "$CONF_DIR/monitored-labels.conf"
