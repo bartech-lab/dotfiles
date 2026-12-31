@@ -127,7 +127,7 @@ systemctl --user disable git-auto-pull.timer
 1. **LaunchAgent** (macOS service scheduler) triggers the script every hour
 2. **pull.sh** builds one repository list:
    - Entries in `repos.conf` use their explicitly configured branch
-   - Repositories discovered in `~/Projects` and `~/dotfiles` use the remote's advertised default branch
+   - Repositories discovered in `~/Projects`, `~/dotfiles` and `~/.agents` use the remote's advertised default branch
    - Duplicate paths are processed once, with configuration taking precedence
 3. Each repository is then processed by:
    - Fetching the selected remote branch quietly

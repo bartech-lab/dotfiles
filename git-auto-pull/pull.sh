@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Git Auto-Pull Script
-# Auto-discovers git repos in ~/Projects and ~/dotfiles
+# Auto-discovers git repos in ~/Projects, ~/dotfiles and ~/.agents
 # Optional repos.conf for explicit branch overrides and additional repositories
 
 usage() {
@@ -372,9 +372,9 @@ if [[ -f "$CONFIG_FILE" ]]; then
     done < "$CONFIG_FILE"
 fi
 
-# Auto-discover repos in ~/Projects and ~/dotfiles. Auto-discovered repositories
+# Auto-discover repos in ~/Projects, ~/dotfiles and ~/.agents. Auto-discovered repositories
 # follow the remote's advertised default branch, never the checked-out branch.
-for d in "$HOME/Projects"/*/; do
+for d in "$HOME/Projects"/*/ "$HOME/dotfiles/" "$HOME/.agents/"; do
     [[ -d "${d}.git" ]] || continue
     repo="${d%/}"
     repo_is_scheduled "$repo" && continue
@@ -397,27 +397,6 @@ for d in "$HOME/Projects"/*/; do
         fi
     fi
 done
-
-if [[ -d "$HOME/dotfiles/.git" ]]; then
-    repo="$HOME/dotfiles"
-    if ! repo_is_scheduled "$repo"; then
-        dot_remote=$(git -C "$repo" remote get-url origin 2>/dev/null || true)
-        dot_host=$(remote_host "$dot_remote")
-        if [[ -z "$dot_host" ]] || host_is_reachable "$dot_host" "$repo"; then
-            if branch=$(resolve_default_branch "$repo"); then
-                [[ -n "$branch" ]] && schedule_repo "$repo" "$branch"
-            else
-                lookup_status=$?
-                if (( lookup_status != 2 )); then
-                    run_status=1
-                    setup_failures=$((setup_failures + 1))
-                fi
-            fi
-        else
-            unreachable_skips=$((unreachable_skips + 1))
-        fi
-    fi
-fi
 
 pids=()
 repo_count=${#REPO_PATHS[@]}

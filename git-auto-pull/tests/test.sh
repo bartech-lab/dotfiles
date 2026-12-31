@@ -70,6 +70,8 @@ git -C "$SEED" push -u origin develop >/dev/null 2>&1
 git --git-dir="$REMOTE" symbolic-ref HEAD refs/heads/develop
 git clone --quiet "$REMOTE" "$AUTO_REPO"
 git -C "$AUTO_REPO" checkout -b feature/work >/dev/null 2>&1
+git clone --quiet "$REMOTE" "$TEST_HOME/dotfiles"
+git clone --quiet "$REMOTE" "$TEST_HOME/.agents"
 
 commit_file "$SEED" README.md develop-update develop-update
 git -C "$SEED" push origin develop >/dev/null 2>&1
@@ -85,6 +87,12 @@ assert_contains "$LOG_FILE" "$AUTO_REPO (develop)" \
     'auto-pull did not log the default-branch update'
 assert_not_contains "$LOG_FILE" "$AUTO_REPO (feature/work)" \
     'auto-pull incorrectly processed the checked-out feature branch'
+for repo in "$TEST_HOME/dotfiles" "$TEST_HOME/.agents"; do
+    assert_eq "$(git --git-dir="$REMOTE" rev-parse refs/heads/develop)" "$(git -C "$repo" rev-parse HEAD)" \
+        "auto-pull did not update $repo"
+    assert_eq 1 "$(grep -c -F "Updated $repo (develop)" "$LOG_FILE")" "$repo was not updated exactly once"
+done
+rm -rf "$TEST_HOME/dotfiles" "$TEST_HOME/.agents"
 
 git -C "$SEED" checkout -B feature/override develop >/dev/null 2>&1
 git -C "$SEED" push origin HEAD:refs/heads/feature/override >/dev/null 2>&1
